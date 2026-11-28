@@ -27,3 +27,6 @@ Extend the `--apHidden` entry syntax in `cw.cc` (no new flags, no upstream ns-3 
 - Old results and job files are unaffected (an entry without `:` or `>` parses as before).
 - Graded cells are only comparable with runs using the same entries. Oracle grids and BEB references for any new cell must be regenerated (not done in this ADR).
 - Not covered: OBSS-PD or a per-AP CCA threshold (todo item 3, needs its own ADR).
+
+## Outcome (2026-11-28)
+Four run waves (about 1,100 runs, `docs/results/graded-interference-v4.2.0.md`): grading works (85 dB vs 100 dB changes BEB's middle AP from 7.0 to 10.0 Mbps); 100 and 108 dB are indistinguishable; the one-way `1>3:200` link starves AP1 under every method. Exact static oracle in audible graded cells is uniform (128,128,128), so per-AP methods have little to exploit; kwdirect reaches 0.85-0.94 of it with floors met, RAFA and Global reach about 0.95-1.06 but Global fails on one of three training seeds and learners violate the AP3 floor on `1>3:100`. Recorded as a result, not a claim for a new method.

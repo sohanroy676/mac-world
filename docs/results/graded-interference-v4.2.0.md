@@ -60,3 +60,19 @@ Inference (not tested): in these cells the best fixed CW is uniform and larger t
 
 ## Merge note (2026-11-28)
 `feature/v4` merged into this branch (it already had ADR-0009 for `--apDir`), so the graded-loss ADR is `0010-graded-and-one-way-bss-loss.md`. Both flags build and run together (`--apHidden 1>3:100,1-2:85 --apDir u,d,b`, 3 s dry run: association, per-AP stats, per-AP CW and heard-matrix checks PASS).
+
+## Wave 3 (selection seeds 0-2, Actions run 46157979401) and wave 4 (held-out seeds 103-122)
+Full tables: `graded-interference-w3-v4.2.0.md`, `graded-interference-w4-v4.2.0.md`; oracle points `graded-interference-oracle-points-v4.2.0.json`; per-run summaries `docs/figures/v4.2.0-graded-wave{3,4}/`; scripts `.github/scripts/graded_w{3,4}_*.py`.
+
+- **Wave 3** (387 runs, all PASS): exact static grid (CW 16-512 edges x 4-256 middle, `--cwHold --cwLo 4`) with floors min(BEB_i, total/3), 5 % slack. Oracle at alpha 1: uniform 128,128,128 on `1-3:85` and `1-3:100`; 64,64,64 on `1>3:100`. A low middle-AP CW does not help in these cells. Floors are tight: 5 of 42 grid points feasible on `1-3` cells, 1 of 42 on `1>3:100`.
+- **Wave 4** (420 non-learned runs, 108 learner evals; all PASS after one rerun of `g4-ow100-f1-a0-s115`, a W&B offline-log reader error after its simulation finished): 60 s, second-half throughput, paired t over seeds 103-122 for non-learned methods, seeds 103-107 for learners (3 training seeds each).
+
+Facts (alpha 1, share = (U - U_BEB) / (U_oracle - U_BEB) on means):
+- `1-3:100`: IdleSense 0.37, DAC 0.62 (floors met 0/20), kwdirect 0.85 (20/20), RAFA 0.95-1.02, Global 0.98-0.99. `1-3:85`: IdleSense 0.60, DAC 0.27 (0/20), kwdirect 0.94 (20/20), RAFA 1.05-1.06, Global 1.04-1.06 for two training seeds. All differences to BEB are significant (p < 1e-6).
+- One Global training seed on `1-3:85` collapsed (all APs about 10 Mbps, U 0.56, floors 0/5, share -0.87): training is not reliable across seeds. RAFA's three seeds were stable here.
+- `1>3:100`: the oracle is the only floor-feasible grid point (64,64,64), not a real optimum for U, so shares of 2-4 are an artefact. Judge there by U and floors: kwdirect U 8.56 with floors met 19/20; Global 9.1-9.3 but floors 2/5; RAFA 7.7-9.2, floors 2-4 of 5; DAC 7.41 with 1/20; BEB 4.62. Learners buy higher U with the AP3 floor violated (AP3 10.9-11.7 vs floor 11.8).
+- At alpha 0 the picture is the same: oracle 128,256,128 (g85/g100) is matched within 0.85-0.97 by kwdirect, RAFA and Global.
+
+Reading (inference): in graded cells with audible links the best fixed CW is nearly uniform, so a per-AP controller has little to exploit; kwdirect is the only learned-free method that reaches 0.85-0.94 of the oracle while meeting the floors in 19-20 of 20 seeds. RAFA and Global match the oracle in `1-3` cells but not reliably across training seeds (Global) or floors (`1>3:100`). `1>3:200` stays a structurally unfair cell (wave 1) and was not tuned.
+
+Limits: n = 20 seeds (non-learned) and 5 seeds x 3 training seeds (learners, no training-seed selection); one topology (10,10,10, 10 Mbps); floors derived from BEB of wave 3; oracle is a grid optimum restricted to floor-feasible points; not compared to the apDir cells.
