@@ -16,9 +16,9 @@
 | Seeds | ns-3 seed = trainer seed + 1; training seeds 2000 and up; evaluation seeds are disjoint from training and selection seeds |
 
 Simulator limits, which apply to every result in this report:
-- constant-rate UDP uplink only (no TCP, no bursty traffic, no downlink traffic);
+- constant-rate UDP (uplink by default; downlink and both-direction traffic through `--apDir`, ADR-0009, post-report; no TCP, no bursty traffic);
 - one channel, no mobility, no OBSS-PD or BSS colouring (ns-3.29 has no such model);
-- binary hearing between BSSs (no graded interference strengths);
+- BSS-level hearing only: yes or no by default, graded and one-way losses per pair of BSSs through `--apHidden a-b:dB` and `a>b:dB` (ADR-0010, post-report); no positions or distance-based loss;
 - the exact CW write every 10 ms, which a real AP cannot do (Gate C in section 6 tests a beacon-style update).
 
 ### 2.2 Metrics

@@ -129,7 +129,7 @@ How the topologies were built: the simulator has a yes/no switch for pairs of BS
 - **The chain (2C) is the case where interference changes the optimum.** BEB gives the middle BSS %s Mbit/s in total while the outer BSSs get %s and %s: the worst station gets %s Mbit/s and Jain's index over stations is %s. Controllers that raise the middle BSS's share do so at the cost of total goodput: the central online search gives the middle BSS %s Mbit/s (outer %s and %s) with Jain %s, at %s total goodput against BEB; the PF learner %s Mbit/s in the middle (Jain %s, %s). Controllers that maximise total goodput (DAC %s, Global-CW OSCAR %s) leave the middle BSS at %s and %s Mbit/s. KW and the fair learners trade throughput for fairness, the others do the opposite. A common CW cannot do both (the common static CW chosen for alpha 1: %s total, middle BSS %s Mbit/s; the one chosen for alpha 0 gives the opposite trade).
 - **Interference matrix in the state (the mentor's remark).** In this project a coarse BSS-level loss matrix builds the topology (which pairs of BSSs hear each other; ADR-0005), but it is not an input to any controller compared here: every controller learns from measured goodput, loss or idle time. The 2C result shows what such an input could be for: a controller that knows the chain could set the middle BSS's CW apart at once, while the controllers here need measurement time to find it (the central online search does find a per-AP CW with Jain %s, above). Giving the matrix to a controller as an input is not implemented; it is listed with the graded-interference work (post-report list, item 2).
 
-**Status:** answered for 2A, 2B and 2C; 2D not run (no graded interference in the simulator).
+**Status:** answered for 2A, 2B and 2C; 2D (graded interference strengths) was run after the main experiments with per-pair loss values; see scenario 7, last subsection.
 """, (
     "%+.0f %%" % min(d("b2a", m) for m in ("dac514", "kw", "L-pf")), "%+.0f %%" % max(d("b2a", m) for m in ("dac514", "kw", "L-pf")),
     cw("b2a", "kwdirect-a1"), cw("b2b", "kwdirect-a1"),
@@ -298,7 +298,7 @@ R = K["rts"]
 G = K["g7s4"]
 t = F("""### Results
 
-The topologies are the hidden-node cells of scenario 2, built with the simulator's BSS-level "deaf pair" (`--apHidden`): 2A and 2B (one AP is hidden from the other two), 2C (the chain: AP1 and AP3 cannot hear each other) and, as the project's reference hidden-node cell, S4 (10 stations per AP, the same chain). Tables for 2A to 2C are in scenario 2; the delay and the RTS/CTS comparison are added here. **Not run:** asymmetric interference (one direction audible, the other not) and different AP-to-station distances: the simulator has symmetric audible or deaf pairs only (post-report list, item 2). RTS/CTS is disabled in the main experiments and introduced as a separate comparison, as the mentor suggested.
+The topologies are the hidden-node cells of scenario 2, built with the simulator's BSS-level "deaf pair" (`--apHidden`): 2A and 2B (one AP is hidden from the other two), 2C (the chain: AP1 and AP3 cannot hear each other) and, as the project's reference hidden-node cell, S4 (10 stations per AP, the same chain). Tables for 2A to 2C are in scenario 2; the delay and the RTS/CTS comparison are added here. Asymmetric and graded interference was added after the main experiments and is reported in the last subsection of this scenario; different AP-to-station distances are still not modelled (the loss is set per pair of BSSs, not per position). RTS/CTS is disabled in the main experiments and introduced as a separate comparison, as the mentor suggested.
 
 {{include:generated/tbl_b2c_delay.md}}
 
@@ -316,7 +316,25 @@ The topologies are the hidden-node cells of scenario 2, built with the simulator
 - **Delay.** In these saturated cells the delay is dominated by the queue (4.7 to 5.4 s mean at the outer BSSs in 2C). The visible effect is on the middle BSS: BEB's 99th-percentile delay is %s s there against %s s at AP1; every other controller brings it down to between %s and %s s, i.e. closer to the outer BSSs.
 - **Impact of RTS/CTS.** RTS/CTS lowers total goodput by %s to %s in all six cells measured, hidden or not (table above). In the hidden chain it also lowers the middle BSS (2C: %s to %s Mbit/s; S4: %s to %s Mbit/s) and raises its delay. RTS/CTS therefore does not fix this hidden-node topology in this simulator; the mechanism was not isolated (unknown). This agrees with the project's earlier measurements (Part II, section 5.4).
 
-**Status:** answered for the symmetric hidden-node topologies; asymmetric interference and distance variations not run.
+### Graded and one-way interference (post-report extension)
+
+**What was built.** The loss between two BSSs can now be set per pair (`--apHidden a-b:dB`, graded and symmetric) and per direction (`--apHidden a>b:dB`, one-way: the transmissions of BSS a are received at BSS b with that loss, the reverse direction keeps the 50 dB default; design record ADR-0010). The model is still BSS-level (every node of BSS a against every node of BSS b); positions, transmit power, PHY and MAC are unchanged. Defaults reproduce every earlier run.
+
+**Cells.** Three APs with 10 stations each, 10 Mbit/s per station, the AP1-AP3 pair graded at 85 dB (audible, strong), 100 dB (audible, weak) and 108 dB (just above the energy-detection limit, same as 100 dB in the results), and one-way links: AP1's frames not heard by AP3 at 100 dB and at 200 dB. Exact static CWs down to 4, BEB, IdleSense, DAC, `kwdirect`, per-scenario RAFA and Global-CW OSCAR were run (about 1,100 runs; selection seeds 0 to 2, held-out seeds 103 to 122; every run passed its checks).
+
+{{include:generated/tbl_h7_graded.md}}
+
+**Answers.**
+- **Grading matters, in the expected direction.** At 85 dB BEB gives the middle AP 6.9 Mbit/s and each outer AP 15.3; at 100 dB the middle AP gets 10.0 and the outer APs 13.7. At 108 dB the result equals 100 dB.
+- **The best fixed CW is nearly uniform in the audible graded cells.** With exact CWs down to 4, the best static point is 128, 128, 128 (proportional-fair utility 9.8 against 4.7 for BEB at 85 dB), so a low CW for the middle AP does not help here, unlike the fully hidden chain (scenario 2C).
+- **Online controllers.** `kwdirect` reaches 0.94 (85 dB) and 0.85 (100 dB) of the static oracle's gain over BEB and meets the fair floors in 20 of 20 seeds. IdleSense reaches 0.60 and 0.37. DAC does not meet the floors in any seed.
+- **Learned controllers.** RAFA and Global-CW OSCAR reach 0.95 to 1.06 of the oracle's gain, but one Global training seed collapsed at 85 dB (all APs near 10 Mbit/s, floors met in 0 of 5 seeds). They match, they do not beat, the best uniform static CW.
+- **One-way interference is a different problem.** When AP3 cannot hear AP1 at 200 dB, AP1 receives about 0 Mbit/s under every method and every static CW tried (CW up to 256): it defers to AP3 and AP3 never defers to it, so no CW setting in this range fixes it. At 100 dB (mild) BEB gives AP1 10.0, AP2 11.1 and AP3 14.4; `kwdirect` equalises them (13.3, 13.4, 13.3) and keeps the floors in 19 of 20 seeds. The learners reach higher utility (8.3 and 9.2 against 8.6 for `kwdirect`) but break the AP3 floor (floors met in 2 to 4 of 5 seeds).
+- **RTS/CTS** was not repeated in these cells.
+
+**Limits.** One topology and load; 20 seeds for the non-learned methods, 5 seeds times three training seeds for the learners (no selection of the training seed); floors are derived from BEB runs of the selection seeds; the static optimum is a grid optimum restricted to points that meet the floors, which is why no share is given for the one-way cell.
+
+**Status:** answered for the symmetric hidden-node topologies and, in the post-report extension, for graded and one-way BSS-level interference; AP-to-station distances (geometry) are not modelled.
 """, (
     ls("b2c", "beb"), "%.2f" % G["beb"]["loss"], ls("a1a", "beb"), ls("c3a", "beb"),
     ls("b2c", "dac514"), ls("b2c", "L-global"), ls("b2c", "kwdirect-a1"), ls("b2c", "L-pf"),
