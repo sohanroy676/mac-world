@@ -13,4 +13,4 @@ S8 switches half of the edge stations on and off during a 60 s run. A change det
 See section 5.4: RTS/CTS lowers goodput in every project cell, and Part I (scenarios 2 and 7) repeats the comparison on the new hidden topologies.
 
 ### 8.5 What was not covered
-A-MPDU aggregation at the stations, TCP and bursty traffic, downlink traffic, graded interference strengths and OBSS-PD. The last three are the first items on the post-report list (section 11).
+A-MPDU aggregation at the stations, TCP and bursty traffic, AP-to-station distances (geometry-based path loss) and OBSS-PD. Downlink and mixed traffic and graded or one-way interference were added after the main experiments and are reported in Part I (scenarios 8 and 7); the design records are ADR-0009 and ADR-0010.

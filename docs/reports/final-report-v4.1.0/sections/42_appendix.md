@@ -11,7 +11,7 @@ Table: how each mentor scenario was set up in the simulator
 | 5 | 25,25,25 (10 to 25 active) | one collision domain | saturated, six phases of 20 s | `--staSchedule` |
 | 6 saturated / unsaturated | 4x10 | one collision domain | per AP 50/100/150/200 Mbps; 2.5/5/7.5/10 Mbps | `--apLoads` |
 | 7 | 10,10,10 | AP1-AP3 hidden | saturated, RTS/CTS off and on | `--apHidden 1-3`, `--useRts` |
-Not simulated: 2D (graded interference), 7 (asymmetric strengths and distances), 8 (uplink and downlink) and the OBSS-PD extension.
+Added after the main experiments (post-report): 2D and the asymmetric part of 7 (`--apHidden a-b:dB`, `a>b:dB`) and 8 (`--apDir u,d,b`). Not simulated: AP-to-station distances and the OBSS-PD extension.
 
 ## Appendix B. Glossary
 - **AP, STA, BSS:** access point, station, basic service set (an AP and its stations).

@@ -14,6 +14,7 @@
 | v4.0.0 (M3) | Nov 8 to 10 | RAFA (shared actor) on GitHub Actions; pooled RAFA failed gate G3, so RAFA became per-scenario |
 | v4.0.0 (M2b, M2c) | Nov 11 to 13 | Re-implemented DAC, drlCW, BLADE, contextual UCB, model-based static; CPU-retrained Global, PF and CCOD learners |
 | v4.1.0 | Nov 14 to 24 | Max-CW study: measurement modes, ceilings, central online controllers, tournament and 760-run confirmation |
+| v4.2.0 | Nov 26 to 29 | Post-report work: uplink, downlink and mixed traffic (`--apDir`, ADR-0009, about 4,500 runs) and graded and one-way interference (`--apHidden a-b:dB`, `a>b:dB`, ADR-0010, about 1,100 runs) |
 
 ### 4.2 Two-AP comparison, 20 and 40 stations (fixed binary, 3 seeds)
 The first comparison runs the three controllers of the early study on 20 and 40 saturated stations for 15 s per run (policy window after 3 s). Means with 95 % confidence intervals over 3 seeds:
