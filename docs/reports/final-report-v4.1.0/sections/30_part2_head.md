@@ -1,6 +1,6 @@
 # Part II. The MAC-WORLD project
 
-This part describes the project behind Part I: the problem, the simulator and the metrics, every controller that was compared, what each version of the project found, and the complete set of results up to version v4.1.0. Statements are facts taken from the result files unless they are marked as inference. All numbers are generated from the committed result files by the build script described in the reproducibility section.
+This part describes the project behind Part I: the problem, the simulator and the metrics, every controller that was compared, what each version of the project found, and the complete set of results up to version v4.2.0. Statements are facts taken from the result files unless they are marked as inference. All numbers are generated from the committed result files by the build script described in the reproducibility section.
 
 ## Executive summary
 
