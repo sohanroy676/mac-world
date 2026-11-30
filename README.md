@@ -4,6 +4,8 @@ Extends [OSCAR](https://doi.org/10.1109/ICC45041.2023.10279663) (DDPG contention
 
 Out of scope: mobility, dynamic STAs, detailed interference modelling, per-station actors, PHY/MAC changes.
 
+> Current work lives on branch `feature/v4` (`main` and `dev` are frozen history). Latest tag `v4.1.0`; see `ROADMAP.md` and `memory-bank/activeContext.md` for status.
+
 ## Modes
 | `--mode` | Meaning |
 |---|---|
