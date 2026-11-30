@@ -4,6 +4,8 @@
 
 ## Current focus
 
+**STATE 2026-11-30 (read this first):** `feature/v4` holds everything (code, docs, reports); latest tag `v4.1.0`, v4.2.0 work (uplink/downlink, graded interference, report v4.2.0) merged but untagged. `main` and `dev` frozen. Repo cleanup done on branch `claude/project-thread-lrc6rk`: see `docs/reference/branch-cleanup-2026-11-30.md`. The dated UPDATE blocks below are history.
+
 **UPDATE 2026-11-29 (report updated, branch `claude/project-thread-n2u3lh`):** PR #3 (graded interference) merged into `feature/v4`. Final report docx rebuilt with the uplink/downlink (scenario 8, PR #4 data) and graded/one-way interference (scenarios 2D, 7) results: sections/results/{2,7,8}.md, 32/38/39/40/41/42, new `analyze/ext_tables.py` (stdlib tables from the committed result docs). Other tables were NOT regenerated (build.sh analysis steps need the wave jsonl and matplotlib); docx rebuilt with the node/soffice loop of build.sh only. PR into `feature/v4` awaits the owner.
 
 **UPDATE 2026-11-28 (U4 done, branch `claude/project-thread-qtjqjo`):** kwdirect guard fixed (`--lyEtaMin/--lyBestDecay`), no downlink gain (d4 share 0.15, d3 0.45 alpha 1); learned per-scenario RAFA with `--rafaDlObs` and CW 4-1024 trained on 6 cells x 4 seeds: no better than kwdirect anywhere (u3 0.76, b3 0.56, m3 0.67, b4 0.52, d3 0.20, d4 0.16 mean share); `docs/results/uplink-downlink-u4-v4.2.0.md`. Open: a model-based downlink method. b4 t2000 hit the 6 h job limit.

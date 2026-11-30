@@ -151,7 +151,9 @@
 - Status: M2 (v3.7.0) DONE 2026-11-05 on `feature/v4`, TAGGED `v3.7.0`: BEB+RTS/CTS, KW, UCB, CCOD (Global form) scored on S2/S4/S5a (n=10, 30 s); drlCW, Patras PI, BLADE-style not built (texts not read). Next: M3 (RAFA). `docs/results/m2-baselines-v3.7.0.md`.
 - Status 2026-11-10: M3 (v4.0.0) steps 0-3 DONE on GitHub Actions; G1 failed (shared actor kept), G2 passed, G3 FAILED so RAFA is per-scenario (lambda 1, 6 episodes). `docs/results/m3-step3-results-v4.0.0.md`. Not tagged. Next: M2b/M2c, then M4.
 - Status 2026-11-24: max-CW plan (S2/S4/S5a) DONE and TAGGED `v4.1.0`: Wave 4a confirmation 760/760, best online controller kwdirect worst-cell share 0.85 (target 0.95 not met), Gate C worst 0.41. `docs/results/maxcw-final-report-v4.1.0.md`.
-- Next (revision 10): M3 step 0 checks, then step 1 with gates G1/G2 and the Gumbel test; M2b/M2c (v3.8.0) after the step-1 gates; then M4.
+- Status 2026-11-30: M3 steps 0-3, M2b/M2c rival results (`docs/results/m2b-results-v4.0.0.md`, `m2c-results-v4.0.0.md`) and the max-CW plan are DONE and merged into `feature/v4`. Final report v4.1.0 merged (PR #2).
+- Status 2026-11-30 (v4.2.0 work, merged, NOT yet tagged): uplink/downlink traffic `--apDir` (ADR-0009, PR #4, `docs/results/uplink-downlink-*-v4.2.0.md`), graded/one-way interference `--apHidden a>b:dB` (ADR-0010, PR #3, `docs/results/graded-interference-*-v4.2.0.md`), report labelled v4.2.0 (PR #5).
+- Next: tag `v4.2.0` (needs approval); OBSS-PD approximation (needs approval + ADR); model-based downlink method.
 
 ### Final report and post-report work (started 2026-11-24)
 - Report: "MAC-WORLD" Word report on v4.1.0, `docs/reports/final-report-v4.1.0/` (script-built, branch `claude/project-thread-enj71t`). Part I answers the mentor's eight scenarios (1A-1D, 2A-2C, 3A-3D, 4A-4D, 5, 6, 7) with new runs on seeds 400-409 on the owner's own GitHub Actions; Part II is the full project report. Scenario 2D, scenario 7 asymmetry, scenario 8 and the OBSS-PD extension are not supported by the simulator today and are listed in the TODO below.
