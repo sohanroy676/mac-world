@@ -1,56 +1,86 @@
-# Multi-AP OSCAR
+# MAC-WORLD: Multi-AP contention-window optimisation
 
-Extends [OSCAR](https://doi.org/10.1109/ICC45041.2023.10279663) (DDPG contention-window optimisation for 802.11) from 1 AP / 1 agent / 1 CW to N APs in **one shared ns-3 simulation**. Each AP has its own DDPG agent (actor + critic) and its own CW, with strict per-AP isolation of observations, rewards, actions and statistics. Agents are stepped jointly through ns3-gym.
+Per-AP and shared contention-window (CW) control for multi-AP 802.11 networks, built on the
+[OSCAR](https://doi.org/10.1109/ICC45041.2023.10279663) DDPG approach and evaluated in one shared
+[ns-3.29](https://www.nsnam.org/) simulation through [ns3-gym](https://github.com/tkn-tub/ns3-gym).
 
-Out of scope: mobility, dynamic STAs, detailed interference modelling, per-station actors, PHY/MAC changes.
+The project extends OSCAR from 1 AP / 1 agent / 1 CW to N APs in a single simulation, each with its own
+agent (actor + critic) and CW, then benchmarks learned and non-learned controllers against standard 802.11
+binary exponential backoff (BEB) and against the best static CW.
 
-> Current work lives on branch `feature/v4` (`main` and `dev` are frozen history). Latest tag `v4.1.0`; see `ROADMAP.md` and `memory-bank/activeContext.md` for status.
+> **Final report:** [`docs/reports/MAC-WORLD-Final-Report-v4.2.0.docx`](docs/reports/MAC-WORLD-Final-Report-v4.2.0.docx)
+> (download the file from GitHub; Word format).
+> **Status:** active development on `feature/v4`; latest tag `v4.2.0`. `main` and `dev` are frozen history.
 
-## Modes
-| `--mode` | Meaning |
+## Key findings
+Source: final report, Part I (seeds 400-409, 17 cells) and `docs/results/maxcw-final-report-v4.1.0.md`.
+- Global-CW OSCAR (one agent, one CW for all APs) improves on BEB by +15 % to +57 % in the 12 single-domain cells, within 8.5 points of the best static CW.
+- Independent per-AP OSCAR, trained with a small budget, is below BEB in 16 of 16 saturated cells.
+- In the hidden-chain topology no controller raises the starved middle BSS without lowering total goodput; per-AP controllers lift it at about 5 % total cost.
+- Best online max-CW controller (`kwdirect`): worst-cell share 0.85 against a 0.95 target (not met); it is a central controller, so it is not like-for-like with isolated per-AP agents.
+- Limits and open questions are listed in each results file; read them before quoting a number.
+
+## Repository layout
+| Path | Contents |
 |---|---|
-| `independent` | one DDPG agent per AP (default) |
+| `ns-3.29/scratch/linear-mesh/` | Project code: `cw.cc` (scenario), `OSCAR_multi_ap_train.py`, controllers, benchmark and analysis scripts, `agents/` |
+| `ns-3.29/contrib/opengym/` | ns3-gym (upstream, unmodified) |
+| `docs/` | Planning, design, ADRs, results, reports, reference (index: [`docs/README.md`](docs/README.md)) |
+| `.github/` | GitHub Actions: job runner, wave workflows, image build, helper scripts |
+| `tools/bench/` | Portable compute-benchmark scripts |
+| `ROADMAP.md`, `CHANGELOG.md` | Version plan and status; generated changelog |
+| `memory-bank/`, `CLAUDE.md`, `AGENTS.md` | Working notes and rules for AI-assisted sessions |
+| `bake/`, `netanim-3.108/`, `pybindgen-*`, `build.py` | Upstream ns-3-allinone (unmodified) |
+
+## Controllers (`--mode`)
+| Mode | Meaning |
+|---|---|
+| `independent` | one DDPG agent per AP, strict per-AP isolation (default) |
 | `global` | one shared CW agent |
-| `beb` | standard 802.11 binary exponential backoff (baseline) |
-| `central` | optional shared critic (negative result, see `docs/results/central-eval-v1.9.0.md`) |
+| `beb` | standard 802.11 BEB baseline |
+| `central` | optional shared critic (negative result, `docs/results/central-eval-v1.9.0.md`) |
 
-## Stack (pinned)
-ns-3.29 (C++, GCC 11.4) · ns3-gym 1.0.0 / py 0.1.0 · Python 3.7.16 (venv `ns-3.29/venv`) · PyTorch 1.13.1+cu117 · Gym 0.26.2 · NumPy 1.21.6 · protobuf 3.20.3 · pyzmq 26.2.1 · W&B 0.18.7 · Ubuntu 22.04 (WSL2). Setup and seed behaviour: `docs/reference/reproducibility-v2.1.0.md`.
+Further controllers (RAFA, KW, UCB, CCOD, DAC, `kwdirect` and others) are described in `docs/results/`.
 
-## Layout
-- `ns-3.29/scratch/linear-mesh/`: project code (`cw.cc`, `scenario.h`, `OSCAR_multi_ap_train.py`, `benchmark_v1_1_0.py`, `agents/our_ddpg/`, analysis scripts). Its own `README.md` has the original OSCAR usage plus the multi-AP commands.
-- `ns-3.29/contrib/opengym/`: ns3-gym (upstream, unmodified; see `docs/reports/final-audit-v2.5.0.md` §3).
-- `docs/`: index in `docs/README.md` (planning, design, adr, results, reports, reference, figures). `memory-bank/`: current project state. `ROADMAP.md`: version status.
-- `README`, `bake/`, `netanim-3.108/`, `pybindgen-*`, `build.py`, `constants.py`, `util.py`: upstream ns-3-allinone.
+## Requirements (pinned, do not change without approval)
+ns-3.29 (C++, GCC 11.4) · ns3-gym 1.0.0 / py 0.1.0 · Python 3.7.16 · PyTorch 1.13.1 · Gym 0.26.2 ·
+NumPy 1.21.6 · protobuf 3.20.3 · pyzmq 26.2.1 · W&B 0.18.7 · Ubuntu 22.04. Setup and seed behaviour:
+[`docs/reference/reproducibility-v2.1.0.md`](docs/reference/reproducibility-v2.1.0.md).
 
 ## Quickstart
 ```bash
+git clone https://github.com/sohanroy676/mac-world.git && cd mac-world
+git checkout feature/v4
 cd ns-3.29 && ./waf build --target=linear-mesh        # rebuild; a stale binary is not validation
 # short dry run, no gym
 ./waf --run "scratch/linear-mesh/linear-mesh --dryRun=true --disableGym=true --apStaCounts=20,40 --simTime=2"
 cd scratch/linear-mesh
-../../venv/bin/python baseline_v0_1_0.py --smoke      # baseline smoke
-../../venv/bin/python OSCAR_multi_ap_train.py --apStaCounts 20,20 --check   # 2-AP training
-../../venv/bin/python benchmark_v1_1_0.py --help      # resumable benchmark runner
+../../venv/bin/python OSCAR_multi_ap_train.py --apStaCounts 20,20 --check    # 2-AP training
+../../venv/bin/python benchmark_v1_1_0.py --help                              # resumable benchmark runner
 ```
-Run one ns-3 job at a time. W&B runs offline unless `--online` is given.
+Run one ns-3 job at a time. W&B runs offline unless `--online` is given. The `venv` must be created locally
+(see the reproducibility guide). Large experiments run on GitHub Actions; see
+[`docs/reference/wave-runbook-v4.1.0.md`](docs/reference/wave-runbook-v4.1.0.md).
 
-## Final results (20,40 STAs, 150 Mbps/STA, n=3 seeds, mean ± 95 % CI)
-| Mode | Aggregate Mbps | Paired vs BEB |
-|---|---|---|
-| BEB | 27.30 ± 0.63 | n/a |
-| Global-CW | 36.29 ± 7.16 | +33.0 ± 29.0 % |
-| Independent | 25.78 ± 20.80 | -5.6 ± 76.0 % |
+## Documentation map
+- Start here: [`docs/README.md`](docs/README.md), [`ROADMAP.md`](ROADMAP.md)
+- Spec and design: `docs/planning/project_description.md`, `docs/design/multi-ap-design-v0.2.0.md`, `docs/adr/` (ADR-0001 to 0010)
+- Results by version: `docs/results/`
+- Reports: `docs/reports/` (final report v4.2.0, technical report, audit)
+- Branch history and restore points: `docs/reference/branch-cleanup-2026-11-30.md`
 
-Scaling, imbalance, load sweep and limits (n=3, wide CIs): `docs/results/final-results-v2.2.0.md`. Full write-up: `docs/reports/technical-report-v2.3.0.md`.
-
-## Docs index
-- Spec and design: `docs/planning/project_description.md`, `docs/design/multi-ap-design-v0.2.0.md`, `docs/adr/`
-- Plan: `ROADMAP.md`, `docs/planning/detailed_roadmap.md`
-- Results: `docs/results/final-results-v2.2.0.md`, `docs/results/robustness-v2.0.0.md`, `docs/results/central-eval-v1.9.0.md`
-- Report, demo, audit: `docs/reports/technical-report-v2.3.0.md`, `docs/reports/presentation-v2.4.0.md`, `docs/reports/final-audit-v2.5.0.md`
-
-Raw run directories (traces, `.wandb`) are local only and not committed.
+## Contributing
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). `main` and `dev` are frozen; work branches from `feature/v4`.
 
 ## Citation
-Grasso, Raftopoulos, Schembra, "OSCAR: A Contention Window Optimization Approach Using Deep Reinforcement Learning", ICC 2023, pp. 459-465, doi:10.1109/ICC45041.2023.10279663.
+See [`CITATION.cff`](CITATION.cff). Please also cite the original method: Grasso, Raftopoulos, Schembra,
+"OSCAR: A Contention Window Optimization Approach Using Deep Reinforcement Learning", ICC 2023, pp. 459-465,
+doi:10.1109/ICC45041.2023.10279663.
+
+## License
+No project license has been chosen yet, so all rights are reserved by the authors for project code.
+Bundled upstream components keep their own licenses: ns-3 is GPL-2.0 (`ns-3.29/LICENSE`), ns3-gym under
+its upstream terms (`ns-3.29/contrib/opengym/`).
+
+## Authors
+Sohan Roy Talari and M Pranay Reddy, Department of CSE, Vasavi College of Engineering.

@@ -34,8 +34,8 @@ PyTorch 1.13.1+cu117 (GTX 1650 Ti 4 GB) · Gym 0.26.2 · NumPy 1.21.6 · protobu
 - Distinguish project changes from upstream ns-3/ns3-gym code. Touch upstream only when necessary, and say so.
 
 ## Roadmap (ROADMAP.md, details in docs/planning/detailed_roadmap.md)
-v0.1–v4.2 ✅ (core, benchmarks, scaling, central critic, robustness, report, audit, beat-Global attempt, ceiling, fair protocol, hidden-chain scenario, sensing + IdleSense, M0-M3, M2b/M2c rivals, max-CW plan v4.1.0, uplink/downlink and graded-interference v4.2.0; latest tag `v4.1.0` on `feature/v4`; v4.2.0 work merged into `feature/v4` but untagged) ·
-**v4 work lives on `feature/v4`, not `dev`; `main` and `dev` are frozen. Open: OBSS-PD extension (needs approval + ADR), model-based downlink method, tag v4.2.0 (user approval), see `docs/planning/post-report-todo.md`.** Plan: `docs/planning/mac-world-v4-plan.html` (revision 10).
+v0.1–v4.2 ✅ (core, benchmarks, scaling, central critic, robustness, report, audit, beat-Global attempt, ceiling, fair protocol, hidden-chain scenario, sensing + IdleSense, M0-M3, M2b/M2c rivals, max-CW plan v4.1.0, uplink/downlink and graded-interference v4.2.0; latest tag `v4.2.0` on `feature/v4`) ·
+**v4 work lives on `feature/v4`, not `dev`; `main` and `dev` are frozen. Open: OBSS-PD extension (needs approval + ADR), model-based downlink method, see `docs/planning/post-report-todo.md`.** Plan: `docs/planning/mac-world-v4-plan.html` (revision 10).
 Plan: `docs/research-beat-oscar.md` §6.
 - Priority: Tier 1 (v0.1–v1.0) → Tier 2 (v1.1–v1.6) → central critic → rest.
 - When v1.0 works: tag it, run baselines, collect 2-AP results, THEN scale, THEN central critic.
@@ -43,7 +43,7 @@ Plan: `docs/research-beat-oscar.md` §6.
 
 ## Workflow per milestone
 1. Plan first: read only the relevant code, restate acceptance criteria, list assumptions/unknowns, ask if unclear.
-2. `main` is frozen: never commit to, merge into, or push it. Integration branch is `dev` (long-lived). Branch each piece of work from `dev` (`feature/…`, `fix/…`, `docs/…`).
+2. `main` and `dev` are frozen: never commit to, merge into, or push them. Integration branch is `feature/v4` (long-lived). Branch each piece of work from `feature/v4` (`feature/…`, `fix/…`, `docs/…`).
 3. Minimal, targeted edits. No unrelated refactors.
 4. Validate (there is no test framework, so do not add one):
    - `./waf build` succeeds. Then a short run, e.g.
@@ -53,9 +53,9 @@ Plan: `docs/research-beat-oscar.md` §6.
    - Never claim something works without a run that shows it. Report failures honestly.
 5. Self-review the diff: secrets, dead code/debug prints, duplication, consistency, error handling.
 6. Commit: Conventional Commits `type(scope): summary` (<50 chars, imperative) + 1–3 line "why" body.
-   Stage specific files (no blind `git add .`). When validated: `git merge --no-ff` into `dev`, then push the feature
-   branch and `dev` (standing approval, do not wait to be asked). Still ask before: force-push, rebase of pushed history,
-   reset --hard, deleting branches/tags, creating tags, anything touching `main`.
+   Stage specific files (no blind `git add .`). When validated: `git merge --no-ff` into `feature/v4`, then push the feature
+   branch and `feature/v4` (standing approval, do not wait to be asked). Still ask before: force-push, rebase of pushed history,
+   reset --hard, deleting branches/tags, creating tags, anything touching `main` or `dev`.
 7. CHANGELOG.md: regenerate with `~/.venvs/changelog/bin/git-cliff -o CHANGELOG.md` (config `cliff.toml`; pip-installed outside the repo). Never hand-write it.
 8. Tag each closed milestone (`vX.Y.Z`) only when the user approves. Pre-existing tag references in older docs are obsolete.
 9. Update `memory-bank/activeContext.md` + `progress.md` and ROADMAP.md status. Then suggest a fresh session.
