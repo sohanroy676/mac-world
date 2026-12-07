@@ -93,6 +93,9 @@ struct HiddenPair
 std::vector<HiddenPair> g_hiddenPairs;                        // --apHidden: BSS pairs with a non-default loss (default 200 dB = cannot hear each other)
 double g_hiddenLossDb = 200.0;                                // --hiddenLoss (far below the -96 dBm ED threshold)
 std::vector<char> g_apDir;                                     // v4.2.0 --apDir: per-AP traffic direction 'u' (STA->AP, default), 'd' (AP->STA), 'b' (both); empty = all uplink
+uint32_t g_staAmpdu = 0;      // --staAmpdu: STA BE_MaxAmpduSize (0 = off, the historical value)
+uint32_t g_apAmpdu = 65535;   // --apAmpdu: AP BE_MaxAmpduSize (65535 = ns-3.29 default)
+int g_beTxopUs = 0;           // --beTxopUs: BE TXOP limit in us (0 = off)
 std::vector<double> g_apLoadMbps;                             // --apLoads: per-STA offered load per AP (empty = offeredLoad)
 std::map<Mac48Address, uint32_t> g_macBss;                    // device address -> BSS index (hidden-pair diagnostic)
 std::vector<std::vector<uint64_t>> g_heard;                   // g_heard[rxBss][txBss]: frames decoded by rxBss devices sent by txBss devices
@@ -1404,7 +1407,7 @@ void set_nodes(int channelWidth,
                     "Ssid", SsidValue(ssid),
                     "ActiveProbing", BooleanValue(false),
                     "MaxMissedBeacons", UintegerValue(g_staMaxMissedBeacons),
-                    "BE_MaxAmpduSize", UintegerValue(0));
+                    "BE_MaxAmpduSize", UintegerValue(g_staAmpdu));
         staDevice.Add(wifi.Install(phy, mac, staGroup));
 
         NodeContainer apGroup;
@@ -1413,12 +1416,16 @@ void set_nodes(int channelWidth,
                     // Identical beacon times make multiple APs collide on every beacon; jitter only when >1 AP
                     // so the single-AP baseline stays unchanged.
                     "EnableBeaconJitter", BooleanValue(apStaCounts.size() > 1),
-                    "Ssid", SsidValue(ssid));
+                    "Ssid", SsidValue(ssid),
+                    "BE_MaxAmpduSize", UintegerValue(g_apAmpdu));
         apDevice.Add(wifi.Install(phy, mac, apGroup));
     }
 
     // Set channel width
     Config::Set("/NodeList/*/DeviceList/*/$ns3::WifiNetDevice/Phy/ChannelWidth", UintegerValue(channelWidth));
+
+    if (g_beTxopUs > 0)
+        Config::Set("/NodeList/*/DeviceList/*/$ns3::WifiNetDevice/Mac/BE_Txop/TxopLimit", TimeValue(MicroSeconds(g_beTxopUs)));
 
     // mobility.
     MobilityHelper mobility;
@@ -1714,6 +1721,9 @@ int main(int argc, char *argv[])
     cmd.AddValue("trafficStart", "Diagnostic: time (s) at which the data sources start. Default: 0", g_trafficStartTime);
     cmd.AddValue("staMaxMissedBeacons", "Diagnostic: StaWifiMac MaxMissedBeacons. Default: 10 (ns-3 default)", g_staMaxMissedBeacons);
     cmd.AddValue("cwReadbackEvery", "Log STA CW readback every N seconds (diagnostic). Default: 0 = off", g_cwReadbackEvery);
+    cmd.AddValue("staAmpdu", "STA A-MPDU max bytes (0 = off). Default: 0", g_staAmpdu);
+    cmd.AddValue("apAmpdu", "AP A-MPDU max bytes. Default: 65535", g_apAmpdu);
+    cmd.AddValue("beTxopUs", "BE TXOP limit in us (0 = off). Default: 0", g_beTxopUs);
     cmd.AddValue("offeredLoad", "Per-STA offered load in Mbps. Default: 150", offeredLoad);
 
     cmd.Parse(argc, argv);
