@@ -34,8 +34,8 @@ PyTorch 1.13.1+cu117 (GTX 1650 Ti 4 GB) · Gym 0.26.2 · NumPy 1.21.6 · protobu
 - Distinguish project changes from upstream ns-3/ns3-gym code. Touch upstream only when necessary, and say so.
 
 ## Roadmap (ROADMAP.md, details in docs/planning/detailed_roadmap.md)
-v0.1–v3.4 ✅ (core, benchmarks, scaling, central critic, robustness, report, audit, beat-Global attempt, ceiling, fair protocol, per-AP hidden-chain scenario, sensing + IdleSense; latest tag `v3.6.0` on `feature/v4`) ·
-**Next: M3 (v4.0.0, RAFA) per the final plan `docs/planning/mac-world-v4-plan.html` (revision 10, 2026-11-07); M0-M2 done (tags v3.5.0-v3.7.0); v4 work lives on `feature/v4`, not `dev`**; open: Bianchi baseline (only from a readable source), tags for later work.
+v0.1–v4.2 ✅ (core, benchmarks, scaling, central critic, robustness, report, audit, beat-Global attempt, ceiling, fair protocol, hidden-chain scenario, sensing + IdleSense, M0-M3, M2b/M2c rivals, max-CW plan v4.1.0, uplink/downlink and graded-interference v4.2.0; latest tag `v4.1.0` on `feature/v4`; v4.2.0 work merged into `feature/v4` but untagged) ·
+**v4 work lives on `feature/v4`, not `dev`; `main` and `dev` are frozen. Open: OBSS-PD extension (needs approval + ADR), model-based downlink method, tag v4.2.0 (user approval), see `docs/planning/post-report-todo.md`.** Plan: `docs/planning/mac-world-v4-plan.html` (revision 10).
 Plan: `docs/research-beat-oscar.md` §6.
 - Priority: Tier 1 (v0.1–v1.0) → Tier 2 (v1.1–v1.6) → central critic → rest.
 - When v1.0 works: tag it, run baselines, collect 2-AP results, THEN scale, THEN central critic.

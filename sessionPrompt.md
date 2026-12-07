@@ -1,4 +1,4 @@
-Continue the mac-world project (Multi-AP OSCAR, ns-3.29), v4 plan revision 10. M0-M3 are done; next is M2c and M2b (v3.8.0), then M4. Follow CLAUDE.md, except where this prompt changes the git rules.
+Continue the mac-world project (Multi-AP OSCAR, ns-3.29), v4 plan revision 10. NOTE (2026-11-30): the state below is the 2026-11-10 handoff and is historical. Current state: M0-M3, M2b/M2c, max-CW plan (v4.1.0) and v4.2.0 work (uplink/downlink, graded interference) are merged into `feature/v4`; v4.2.0 is untagged; read `memory-bank/activeContext.md` first, then ROADMAP.md. Follow CLAUDE.md, except where this prompt changes the git rules.
 
 ## Start of session
 1. `git fetch origin && git checkout feature/v4 && git pull`. Read `memory-bank/activeContext.md` and `progress.md`, then `docs/results/m3-step3-results-v4.0.0.md` and `m2c-preregistration-v4.0.0.md`. In `docs/planning/mac-world-v4-plan.html` read M2b/M2c, M4, Claims and scoring, Statistics, Risks (extract text with a small python script). ADRs 0005-0007 before touching the shared actor or the pool.

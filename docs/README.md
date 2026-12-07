@@ -29,6 +29,10 @@ Files are grouped by purpose. Version numbers in file names match the roadmap (`
 - `0002-multi-ap-v0-2-0-defaults.md`
 - `0003-central-critic-ctde.md`: optional central critic (accepted as optional, negative result).
 - `0004-relaxed-isolation.md`: relaxed per-AP isolation used by `--mode shared`.
+- `0005-coarse-loss-matrix.md`, `0006-sta-on-off-traffic.md`, `0007-shared-actor-team-reward.md`: v3.5.0-v4.0.0 scenario and RAFA decisions.
+- `0008-extended-cw-range-and-static-measurement-modes.md`: max-CW measurement modes (v4.1.0).
+- `0009-uplink-downlink-traffic.md`: `--apDir` (v4.2.0).
+- `0010-graded-and-one-way-bss-loss.md`: graded/one-way `--apHidden` (v4.2.0).
 - `adr-template.md`
 
 ## results/ (in version order)
@@ -56,3 +60,11 @@ Files are grouped by purpose. Version numbers in file names match the roadmap (`
 - `planning/max-cw-optimization-plan-2026-11-14.md`: summary of the finalized plan (current working plan).
 - `design/measurement-modes-v4.1.0.md`: Track A specification and validation runs; `adr/0008-extended-cw-range-and-static-measurement-modes.md`.
 - `reference/wave-runbook-v4.1.0.md`: how a wave batch runs on the forks, and the one-time setup by people.
+
+## Added by the 2026-11-30 cleanup
+- `reference/branch-cleanup-2026-11-30.md`: which branches were removed, what was kept, restore commands.
+- `reference/REVIEW2_IMPLEMENTATION_STATE.md`: static audit for Review 2 (2026-11-01; findings predate v4).
+- `reference/industry_relevance_multi_ap_wifi_2026.md`, `reference/recent-work-beyond-oscar-2026-11-01.md`, `reference/cw-literature-survey-2026-10-29.html`: literature and industry research.
+- `reports/mentor-explainer.html`: plain-language project explainer (written before v4.1.0).
+- `reference/bench-*-2026-11-10.md`: compute benchmarks (HF, Azure, Actions decision); scripts in `../tools/bench/`.
+- Results for v4.0.0-v4.2.0 (`results/m*-v4.0.0.md`, `wave*-v4.1.0.md`, `uplink-downlink-*-v4.2.0.md`, `graded-interference-*-v4.2.0.md`) are listed in `../ROADMAP.md`.
