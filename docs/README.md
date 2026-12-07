@@ -47,6 +47,7 @@ Files are grouped by purpose. Version numbers in file names match the roadmap (`
 - (v3.1.0+ reports follow here; the plan behind them is `../research-beat-oscar.md`.)
 
 ## reports/
+- `MAC-WORLD-Final-Report-v4.2.0.docx`: final report (Word); the build scripts are in `final-report-v4.1.0/` (`build.sh`).
 - `technical-report-v2.3.0.md`: full write-up.
 - `presentation-v2.4.0.md`: deck notes and demo script.
 - `final-audit-v2.5.0.md`: 26-item final audit.

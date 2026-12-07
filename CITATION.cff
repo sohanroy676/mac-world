@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it and the original OSCAR paper."
+title: "MAC-WORLD: Multi-AP contention-window optimisation"
+version: v4.2.0
+date-released: 2026-12-07
+repository-code: "https://github.com/sohanroy676/mac-world"
+authors:
+  - family-names: "Roy Talari"
+    given-names: "Sohan"
+    affiliation: "Vasavi College of Engineering"
+  - family-names: "Reddy"
+    given-names: "M Pranay"
+    affiliation: "Vasavi College of Engineering"
+references:
+  - type: conference-paper
+    title: "OSCAR: A Contention Window Optimization Approach Using Deep Reinforcement Learning"
+    authors:
+      - family-names: "Grasso"
+        given-names: "Christian"
+      - family-names: "Raftopoulos"
+        given-names: "Raoul"
+      - family-names: "Schembra"
+        given-names: "Giovanni"
+    collection-title: "ICC 2023 - IEEE International Conference on Communications"
+    year: 2023
+    start: 459
+    end: 465
+    doi: "10.1109/ICC45041.2023.10279663"
