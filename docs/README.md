@@ -6,7 +6,7 @@ Files are grouped by purpose. Version numbers in file names match the roadmap (`
 |---|---|
 | `planning/` | Project spec and the per-version roadmap with completion criteria. Read first. |
 | `design/` | Multi-AP design contract and the optional central-critic design and prototype. |
-| `adr/` | Architecture decision records (ADR-0001 to ADR-0010, plus the template). |
+| `adr/` | Architecture decision records (ADR-0001 to ADR-0011, plus the template). |
 | `results/` | One write-up per experiment version: baseline, validation, benchmarks, scaling, robustness, final results, v3.0.0. |
 | `reports/` | Final deliverables: technical report, presentation notes, final audit. |
 | `reference/` | Supporting material: OSCAR paper metrics, reproducibility guide, pre-v0.1.0 audits. |
@@ -15,6 +15,7 @@ Files are grouped by purpose. Version numbers in file names match the roadmap (`
 ## planning/
 - `project_description.md`: full spec and terminology.
 - `detailed_roadmap.md`: per-version completion criteria.
+- `throughput-plan-v5.md`: approved v5 throughput plan (phases P0-P4, gates, versions v5.0.0-v5.4.0).
 - `mac-world-v4-plan.html`: final plan for v3.5.0 to v4.5.0 (revision 10, 2026-11-07): rebuilt on M0-M2; RAFA, minimax GC claim, baselines, scenarios, milestones M3-M7.
 - `reference/mentor-papers-review-2026-11-05.md`: review of three mentor-supplied papers and what revision 6 of the plan adopts.
 - `reference/mentor-papers-review-2-2026-11-06.md`: second batch of 15 mentor papers, including the Gumbel-noise exploration test adopted in revision 7.
@@ -33,6 +34,7 @@ Files are grouped by purpose. Version numbers in file names match the roadmap (`
 - `0008-extended-cw-range-and-static-measurement-modes.md`: max-CW measurement modes (v4.1.0).
 - `0009-uplink-downlink-traffic.md`: `--apDir` (v4.2.0).
 - `0010-graded-and-one-way-bss-loss.md`: graded/one-way `--apHidden` (v4.2.0).
+- `0011-throughput-mode.md`: v5 throughput mode (A-MPDU/TXOP flags, guarded ns-3 wifi edits, ns-3.36 trial).
 - `adr-template.md`
 
 ## results/ (in version order)

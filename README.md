@@ -10,7 +10,7 @@ binary exponential backoff (BEB) and against the best static CW.
 
 > **Final report:** [`docs/reports/MAC-WORLD-Final-Report-v4.2.0.docx`](docs/reports/MAC-WORLD-Final-Report-v4.2.0.docx)
 > (download the file from GitHub; Word format).
-> **Status:** active development on `feature/v4`; latest tag `v4.2.0`. `main` and `dev` are frozen history.
+> **Status:** v5 (throughput, ADR-0011) in development on `feature/v5`; `feature/v4` is frozen at tag `v4.2.0`. `main` and `dev` are frozen history.
 
 ## Key findings
 Source: final report, Part I (seeds 400-409, 17 cells) and `docs/results/maxcw-final-report-v4.1.0.md`.
@@ -70,7 +70,7 @@ Run one ns-3 job at a time. W&B runs offline unless `--online` is given. The `ve
 - Branch history and restore points: `docs/reference/branch-cleanup-2026-11-30.md`
 
 ## Contributing
-See [`CONTRIBUTING.md`](CONTRIBUTING.md). `main` and `dev` are frozen; work branches from `feature/v4`.
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). `main`, `dev` and `feature/v4` are frozen; work branches from `feature/v5`. Version everything as vMAJOR.MINOR.PATCH.
 
 ## Citation
 See [`CITATION.cff`](CITATION.cff). Please also cite the original method: Grasso, Raftopoulos, Schembra,

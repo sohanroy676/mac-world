@@ -41,6 +41,12 @@ Plan: `docs/research-beat-oscar.md` §6.
 - When v1.0 works: tag it, run baselines, collect 2-AP results, THEN scale, THEN central critic.
 - Each version has completion criteria in docs/planning/detailed_roadmap.md. Meet them before closing.
 
+## Current line: v5 throughput (from 2026-12-08)
+- Branch `feature/v5` (feature/v4 frozen at v4.2.0). Plan `docs/planning/throughput-plan-v5.md`, ADR-0011. Start with v5.0.0 (P0).
+- Use descriptive branch names (never `claude/project-thread-xxx`) and vMAJOR.MINOR.PATCH for roadmap, commits, pushes, tags.
+- Guarded (default-off) edits to ns-3 `src/wifi` are allowed; name them as upstream changes. Stack stays ns-3.29 unless gate G0b says migrate.
+- Cloud sessions cannot push tags or delete branches: give xyz the commands.
+
 ## Workflow per milestone
 1. Plan first: read only the relevant code, restate acceptance criteria, list assumptions/unknowns, ask if unclear.
 2. `main` and `dev` are frozen: never commit to, merge into, or push them. Integration branch is `feature/v4` (long-lived). Branch each piece of work from `feature/v4` (`feature/…`, `fix/…`, `docs/…`).

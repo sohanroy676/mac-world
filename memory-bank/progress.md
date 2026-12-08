@@ -5,6 +5,8 @@
      For the forward-looking feature plan, see ROADMAP.md instead —
      don't duplicate the full plan here, just what's actually in motion. -->
 
+- 2026-12-08: v5 throughput started on `feature/v5` (ADR-0011, docs/planning/throughput-plan-v5.md). Docs updated first; next v5.0.0 P0.
+
 - 2026-11-30: repo cleanup. Merged branches listed in `docs/reference/branch-cleanup-2026-11-30.md` (archive/restore commands there); unmerged docs/bench files rescued into `docs/reference/` and `tools/bench/`. v4.2.0 (apDir PR #4, graded interference PR #3, report PR #5) merged into feature/v4, untagged.
 - 2026-11-28: uplink/downlink U4 done (no learned method beats kwdirect; ADR-0009); graded/one-way interference waves 1-4 closed (ADR-0010). See docs/results/*-v4.2.0.md.
 - 2026-11-24: max-CW plan DONE for S2/S4/S5a. Wave 4a 760/760: kwdirect worst share 0.85 (target 0.95 not met), Gate C worst 0.41. Docs: docs/results/wave4a-v4.1.0.md, maxcw-final-report-v4.1.0.md. Merged into feature/v4, tag v4.1.0 (user approved).

@@ -4,6 +4,8 @@
 
 ## Current focus
 
+**STATE 2026-12-08:** v5 throughput work on `feature/v5` (feature/v4 frozen at v4.2.0). Plan `docs/planning/throughput-plan-v5.md`, ADR-0011. Now: v5.0.0 / P0 (BlockAck starvation, metrics, ns-3.36 trial).
+
 **STATE 2026-11-30 (read this first):** `feature/v4` holds everything (code, docs, reports); latest tag `v4.2.0` (uplink/downlink, graded interference, report v4.2.0; tagged 2026-12-07). `main` and `dev` frozen. Repo cleanup done on branch `claude/project-thread-lrc6rk`: see `docs/reference/branch-cleanup-2026-11-30.md`. The dated UPDATE blocks below are history.
 
 **UPDATE 2026-11-29 (report updated, branch `claude/project-thread-n2u3lh`):** PR #3 (graded interference) merged into `feature/v4`. Final report docx rebuilt with the uplink/downlink (scenario 8, PR #4 data) and graded/one-way interference (scenarios 2D, 7) results: sections/results/{2,7,8}.md, 32/38/39/40/41/42, new `analyze/ext_tables.py` (stdlib tables from the committed result docs). Other tables were NOT regenerated (build.sh analysis steps need the wave jsonl and matplotlib); docx rebuilt with the node/soffice loop of build.sh only. PR into `feature/v4` awaits the owner.
