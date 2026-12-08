@@ -4,7 +4,7 @@
 
 ## Current focus
 
-**STATE 2026-12-08:** v5 throughput work on `feature/v5` (feature/v4 frozen at v4.2.0). Plan `docs/planning/throughput-plan-v5.md`, ADR-0011. P0 (v5.0.0) done: `--addBaVo`, G0 met, G0b stay on 3.29. P1 (v5.1.0) done, G1 met. P2 (v5.2.0) done, G2 met. Next: v5.3.0 P3 learned joint control.
+**STATE 2026-12-08:** v5 throughput work on `feature/v5` (feature/v4 frozen at v4.2.0). Plan `docs/planning/throughput-plan-v5.md`, ADR-0011. P0 (v5.0.0) done: `--addBaVo`, G0 met, G0b stay on 3.29. P1 (v5.1.0) done, G1 met. P2 (v5.2.0) done, G2 met. P3 (v5.3.0) done, G3 NOT met (learners miss the static role-aware setting). Next: v5.4.0 P4 integration and report.
 
 **STATE 2026-11-30 (read this first):** `feature/v4` holds everything (code, docs, reports); latest tag `v4.2.0` (uplink/downlink, graded interference, report v4.2.0; tagged 2026-12-07). `main` and `dev` frozen. Repo cleanup done on branch `claude/project-thread-lrc6rk`: see `docs/reference/branch-cleanup-2026-11-30.md`. The dated UPDATE blocks below are history.
 

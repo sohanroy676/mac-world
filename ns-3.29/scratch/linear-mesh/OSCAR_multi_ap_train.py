@@ -26,6 +26,7 @@ import time
 parser = argparse.ArgumentParser()
 parser.add_argument("--apStaCounts", default="20,40")
 parser.add_argument("--simTime", type=float, default=15)
+parser.add_argument("--ns3Extra", default="", help="v5.3.0: extra cw.cc options passed through unchanged, comma separated k=v, e.g. staAmpdu=65535,apAmpdu=65535,addBaVo=true,apOwnCw=6;0 (use ; inside a list)")
 parser.add_argument("--stepTime", type=float, default=0.01)
 parser.add_argument("--historyLength", type=int, default=300)
 parser.add_argument("--episodes", type=int, default=1)
@@ -209,6 +210,9 @@ if args.delayWindow > 0:
     sim_args["delayWindow"] = "%g" % args.delayWindow
 if args.cwReadbackEvery > 0:
     sim_args["cwReadbackEvery"] = args.cwReadbackEvery
+for kv in [x for x in args.ns3Extra.split(",") if x]:
+    k, v = kv.split("=", 1)
+    sim_args[k] = v.replace(";", ",")  # v5.3.0
 if args.trafficStart > 0:
     sim_args["trafficStart"] = args.trafficStart
 if args.staMaxMissedBeacons > 0:

@@ -5,6 +5,8 @@
      For the forward-looking feature plan, see ROADMAP.md instead —
      don't duplicate the full plan here, just what's actually in motion. -->
 
+- 2026-12-09: v5.3.0 P3 done: negative result, no learner reaches static 512,64,512 on the chain; trainer got --ns3Extra. docs/results/p3-learned-control-v5.3.0.md.
+
 - 2026-12-09: v5.2.0 P2 done: chain starvation fixed by small middle CW (G2 met), downlink fixed by new --apOwnCw/--apAifsn/--apTxopUs; docs/results/p2-fairness-downlink-v5.2.0.md.
 
 - 2026-12-09: v5.1.0 P1 done (216 screening + 40 confirmation runs), G1 met, chain middle AP still starved; docs/results/p1-rebaseline-v5.1.0.md.
