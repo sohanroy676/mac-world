@@ -27,3 +27,12 @@ Build: ns-3.29 optimized profile with `-DNS3_LOG_ENABLE` (so `NS_LOG_UNCOND` dia
 - Chain warm-up result: Finding 3.
 - Runtime: optimized 2x10 5 s sim ~30 s; 10 s ~58 s. Debug is about 2.5x slower (3 s of 20 STAs took ~70 s).
 - Not done yet in P0: ns-3.36 differential trial (gate G0b), delay p50/p95 and per-AP association columns are already in the output (`delayWindow`, "Association check").
+
+## ns-3.36 trial and gate G0b (2026-12-08)
+Facts:
+- ns-3.36 (cmake; source from gitlab, nsnam.org blocked) builds with GCC 13 using `-include cstdint`. The opengym C++ module from ns3-gym 1.0.0 compiled unchanged with a small CMakeLists. `cw.cc` needed about 10 source changes (`tools/ns336/cw-ns336.patch`) and runs. Time to get there: about 1 hour. Files in `tools/ns336/`.
+- Not working on 3.36 yet: the per-AP CW attribute path (readback gives 0/0, so agents and oracle CW grids cannot run), the Python gym bridge (ns3-gym 1.0.2 is on a repo this session cannot read; not tried), all project flags added after v4.2.0.
+- Differential, 2x5 STAs uplink load 10, 3 s, seed 1, default CW, optimized, no A-MPDU: ns-3.29 37.2 Mbps (loss_phy 0.61), ns-3.36 24.1 Mbps (loss_phy 0.81). So the models are not interchangeable: every v4 number (BEB references, oracles, learner results) would have to be regenerated.
+- 2x10 STAs, seed 1, STA A-MPDU on, AP A-MPDU off: ns-3.36 gives 31.0 and 26.6 Mbps with Jain 0.90/0.81, no starvation (3.29 needs `--addBaVo`). One seed only: the ADDBA behaviour in 3.36 was not traced.
+Inference: migration costs the full v4 evidence base plus the gym bridge, and P0-P3 do not need a 3.36 feature (OBSS-PD and OFDMA are optional extensions E3/E4).
+**G0b recommendation: stay on ns-3.29 for v5.0.0-v5.4.0** (guarded `src/wifi` edits as in ADR-0011). Revisit 3.36 only if extension E3 (OBSS-PD) or OFDMA is approved. Decision is reversible; I proceeded on 3.29. Tell me if you want the migration instead.
