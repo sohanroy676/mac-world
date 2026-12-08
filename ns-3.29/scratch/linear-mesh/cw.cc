@@ -94,7 +94,7 @@ std::vector<HiddenPair> g_hiddenPairs;                        // --apHidden: BSS
 double g_hiddenLossDb = 200.0;                                // --hiddenLoss (far below the -96 dBm ED threshold)
 std::vector<char> g_apDir;                                     // v4.2.0 --apDir: per-AP traffic direction 'u' (STA->AP, default), 'd' (AP->STA), 'b' (both); empty = all uplink
 uint32_t g_staAmpdu = 0;      // --staAmpdu: STA BE_MaxAmpduSize (0 = off, the historical value)
-uint32_t g_apAmpdu = 65535;   // --apAmpdu: AP BE_MaxAmpduSize (65535 = ns-3.29 default)
+int g_apAmpdu = -1;            // --apAmpdu: AP BE_MaxAmpduSize; -1 = attribute not set (v4.2.0 behaviour, AP A-MPDU effectively OFF), 65535 = on
 bool g_addBaVo = false;         // --addBaVo: v5.0.0 ADDBA responses via AC_VO (guarded ns-3 wifi change, ADR-0011)
 int g_beTxopUs = 0;           // --beTxopUs: BE TXOP limit in us (0 = off)
 std::vector<double> g_apLoadMbps;                             // --apLoads: per-STA offered load per AP (empty = offeredLoad)
@@ -1413,12 +1413,19 @@ void set_nodes(int channelWidth,
 
         NodeContainer apGroup;
         apGroup.Add(wifiApNode.Get(apIndex));
-        mac.SetType("ns3::ApWifiMac",
-                    // Identical beacon times make multiple APs collide on every beacon; jitter only when >1 AP
-                    // so the single-AP baseline stays unchanged.
-                    "EnableBeaconJitter", BooleanValue(apStaCounts.size() > 1),
-                    "Ssid", SsidValue(ssid),
-                    "BE_MaxAmpduSize", UintegerValue(g_apAmpdu));
+        // Identical beacon times make multiple APs collide on every beacon; jitter only when >1 AP
+        // so the single-AP baseline stays unchanged.
+        // v5.0.0: the AP attribute is set only when --apAmpdu >= 0. Left unset the AP aggregates nothing (measured:
+        // identical to --apAmpdu=0), so the old default is kept byte for byte; --apAmpdu=65535 turns it on.
+        if (g_apAmpdu >= 0)
+            mac.SetType("ns3::ApWifiMac",
+                        "EnableBeaconJitter", BooleanValue(apStaCounts.size() > 1),
+                        "Ssid", SsidValue(ssid),
+                        "BE_MaxAmpduSize", UintegerValue(g_apAmpdu));
+        else
+            mac.SetType("ns3::ApWifiMac",
+                        "EnableBeaconJitter", BooleanValue(apStaCounts.size() > 1),
+                        "Ssid", SsidValue(ssid));
         apDevice.Add(wifi.Install(phy, mac, apGroup));
     }
 
@@ -1723,7 +1730,7 @@ int main(int argc, char *argv[])
     cmd.AddValue("staMaxMissedBeacons", "Diagnostic: StaWifiMac MaxMissedBeacons. Default: 10 (ns-3 default)", g_staMaxMissedBeacons);
     cmd.AddValue("cwReadbackEvery", "Log STA CW readback every N seconds (diagnostic). Default: 0 = off", g_cwReadbackEvery);
     cmd.AddValue("staAmpdu", "STA A-MPDU max bytes (0 = off). Default: 0", g_staAmpdu);
-    cmd.AddValue("apAmpdu", "AP A-MPDU max bytes. Default: 65535", g_apAmpdu);
+    cmd.AddValue("apAmpdu", "AP A-MPDU max bytes (0 = off, 65535 = on). Default: -1 = not set, which behaves like 0 (v4.2.0)", g_apAmpdu);
     cmd.AddValue("addBaVo", "v5.0.0 (ADR-0011): send ADDBA responses through AC_VO so a saturated BE queue cannot starve them. Default: false", g_addBaVo);
     cmd.AddValue("beTxopUs", "BE TXOP limit in us (0 = off). Default: 0", g_beTxopUs);
     cmd.AddValue("offeredLoad", "Per-STA offered load in Mbps. Default: 150", offeredLoad);

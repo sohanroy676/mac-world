@@ -16,6 +16,14 @@ Build: ns-3.29 optimized profile with `-DNS3_LOG_ENABLE` (so `NS_LOG_UNCOND` dia
 - Traffic from t=0: middle AP's STAs mostly fail to associate (ok 0-6 of 10), middle AP 0-0.3 Mbps, with or without `--addBaVo`, with or without RTS. This is an association artifact.
 - `--trafficStart=2`: all 30 STAs associate (10/10 on every AP). Middle AP still gets 0.2 Mbps (A-MPDU on, 5 s) or 0.8 Mbps (A-MPDU off) while the outer APs get about 62 and 26 Mbps. So the steady-state starvation of the middle BSS is real hidden-node starvation (P2 target), not a startup bug. `--staMaxMissedBeacons=1000` changes nothing.
 
-## Gate G0 status
-- Default behaviour unchanged by the new flags: attribute default false; reproduced old numbers in the default run. Full v4.2.0 binary comparison and debug == optimized check: see the end of this file when done.
-- Chain warm-up result: recorded above.
+## Finding 4: in v4.2.0 the AP did not aggregate either (fact, measured)
+- `cw.cc` set `BE_MaxAmpduSize` only for STAs (0). The AP attribute was left unset, and the AP behaved exactly like `--apAmpdu=0` (output byte-identical on a downlink/both cell). Setting `BE_MaxAmpduSize=65535` explicitly turns AP aggregation on (downlink cell: received 9,530 -> 21,903 packets in 3 s).
+- So all v4.x downlink and both-direction results (uplink/downlink waves, `--apDir`) were produced with AP aggregation off, and all v4.x uplink results with STA aggregation off. The ns-3 attribute default of 65535 does not take effect when the attribute is not passed explicitly (cause not investigated; the explicit attribute is applied before the HE/VHT flags).
+- The first flag commit (f9ee21a) had changed that default to 65535 by mistake. Fixed: `--apAmpdu` now defaults to -1 = not set (v4.2.0 behaviour); `--apAmpdu=65535` turns it on. The "802.11 default" reference in P1 therefore needs `--staAmpdu=65535 --apAmpdu=65535 --addBaVo=true`.
+
+## Gate G0 (met 2026-12-08)
+- v4.2.0 binary (`feature/v4`, optimized) vs v5 defaults (optimized): stdout identical (addresses masked) on three cells: 5,5 uplink seed 1; 5,5 `--apDir=d,b --useRts` seed 2; 4,4,4 chain `--apHidden=1-3` seed 3, each 3 s load 10.
+- Debug build vs optimized build (v5, explicit `--apAmpdu=65535`): stdout identical on the same three cells.
+- Chain warm-up result: Finding 3.
+- Runtime: optimized 2x10 5 s sim ~30 s; 10 s ~58 s. Debug is about 2.5x slower (3 s of 20 STAs took ~70 s).
+- Not done yet in P0: ns-3.36 differential trial (gate G0b), delay p50/p95 and per-AP association columns are already in the output (`delayWindow`, "Association check").
