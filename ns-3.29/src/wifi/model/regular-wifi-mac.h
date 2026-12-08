@@ -648,6 +648,7 @@ private:
    * however.
    */
   bool m_qosSupported;
+  bool m_addBaResponseOnVo; //!< v5.0.0 guarded change: send ADDBA responses through AC_VO (default false = upstream behaviour)
   /**
     * This Boolean is set \c true iff this WifiMac is to model
     * 802.11n. It is exposed through the attribute system.

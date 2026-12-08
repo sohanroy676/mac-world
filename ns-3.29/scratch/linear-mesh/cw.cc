@@ -95,6 +95,7 @@ double g_hiddenLossDb = 200.0;                                // --hiddenLoss (f
 std::vector<char> g_apDir;                                     // v4.2.0 --apDir: per-AP traffic direction 'u' (STA->AP, default), 'd' (AP->STA), 'b' (both); empty = all uplink
 uint32_t g_staAmpdu = 0;      // --staAmpdu: STA BE_MaxAmpduSize (0 = off, the historical value)
 uint32_t g_apAmpdu = 65535;   // --apAmpdu: AP BE_MaxAmpduSize (65535 = ns-3.29 default)
+bool g_addBaVo = false;         // --addBaVo: v5.0.0 ADDBA responses via AC_VO (guarded ns-3 wifi change, ADR-0011)
 int g_beTxopUs = 0;           // --beTxopUs: BE TXOP limit in us (0 = off)
 std::vector<double> g_apLoadMbps;                             // --apLoads: per-STA offered load per AP (empty = offeredLoad)
 std::map<Mac48Address, uint32_t> g_macBss;                    // device address -> BSS index (hidden-pair diagnostic)
@@ -1723,6 +1724,7 @@ int main(int argc, char *argv[])
     cmd.AddValue("cwReadbackEvery", "Log STA CW readback every N seconds (diagnostic). Default: 0 = off", g_cwReadbackEvery);
     cmd.AddValue("staAmpdu", "STA A-MPDU max bytes (0 = off). Default: 0", g_staAmpdu);
     cmd.AddValue("apAmpdu", "AP A-MPDU max bytes. Default: 65535", g_apAmpdu);
+    cmd.AddValue("addBaVo", "v5.0.0 (ADR-0011): send ADDBA responses through AC_VO so a saturated BE queue cannot starve them. Default: false", g_addBaVo);
     cmd.AddValue("beTxopUs", "BE TXOP limit in us (0 = off). Default: 0", g_beTxopUs);
     cmd.AddValue("offeredLoad", "Per-STA offered load in Mbps. Default: 150", offeredLoad);
 
@@ -1813,6 +1815,11 @@ int main(int argc, char *argv[])
     if (useRts)
     {
         Config::SetDefault("ns3::WifiRemoteStationManager::RtsCtsThreshold", StringValue("0"));
+    }
+
+    if (g_addBaVo)
+    {
+        Config::SetDefault("ns3::RegularWifiMac::AddBaResponseOnVo", BooleanValue(true));
     }
 
     // v1.1.0: seed/run must be set BEFORE any node, channel or MAC object exists. Random variable streams

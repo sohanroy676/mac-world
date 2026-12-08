@@ -40,6 +40,7 @@ NS_OBJECT_ENSURE_REGISTERED (RegularWifiMac);
 
 RegularWifiMac::RegularWifiMac ()
   : m_qosSupported (0),
+    m_addBaResponseOnVo (false),
     m_htSupported (0),
     m_vhtSupported (0),
     m_erpSupported (0),
@@ -1070,7 +1071,12 @@ RegularWifiMac::SendAddBaResponse (const MgtAddBaRequestHeader *reqHdr,
   //It is unclear which queue this frame should go into. For now we
   //bung it into the queue corresponding to the TID for which we are
   //establishing an agreement, and push it to the head.
-  m_edca[QosUtilsMapTidToAc (reqHdr->GetTid ())]->PushFront (packet, hdr);
+  //v5.0.0 (ADR-0011) guarded change, off by default: management Action frames
+  //go through AC_VO so a saturated BE queue cannot starve them (the BE-queue
+  //response is dropped by the MaxDelay TTL and the originator then waits for
+  //it forever).
+  AcIndex respAc = m_addBaResponseOnVo ? AC_VO : QosUtilsMapTidToAc (reqHdr->GetTid ());
+  m_edca[respAc]->PushFront (packet, hdr);
 }
 
 TypeId
@@ -1090,6 +1096,11 @@ RegularWifiMac::GetTypeId (void)
                    BooleanValue (false),
                    MakeBooleanAccessor (&RegularWifiMac::SetHtSupported,
                                         &RegularWifiMac::GetHtSupported),
+                   MakeBooleanChecker ())
+    .AddAttribute ("AddBaResponseOnVo",
+                   "v5.0.0: send ADDBA responses through the AC_VO queue instead of the TID's queue. Default false (upstream ns-3.29 behaviour).",
+                   BooleanValue (false),
+                   MakeBooleanAccessor (&RegularWifiMac::m_addBaResponseOnVo),
                    MakeBooleanChecker ())
     .AddAttribute ("VhtSupported",
                    "This Boolean attribute is set to enable 802.11ac support at this STA.",
