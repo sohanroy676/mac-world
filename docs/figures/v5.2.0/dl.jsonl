@@ -1,0 +1,36 @@
+{"cell": "dl", "mac": "old", "seed": 100, "load": 150, "ctl": "beb", "cw": null, "thr": [7.32934, 25.2482], "jain": [0.160318, 0.150137], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 100, "load": 150, "ctl": "static", "cw": [32, 32], "thr": [7.78255, 24.7284], "jain": [0.155783, 0.150233], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 100, "load": 150, "ctl": "static", "cw": [64, 64], "thr": [9.1763, 18.8562], "jain": [0.144825, 0.100206], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 100, "load": 150, "ctl": "static", "cw": [128, 128], "thr": [8.87415, 8.91314], "jain": [0.146823, 0.0502192], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 100, "load": 150, "ctl": "static", "cw": [256, 256], "thr": [5.62696, 5.7228], "jain": [0.186746, 0.0503418], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 100, "load": 150, "ctl": "static", "cw": [512, 512], "thr": [3.5737, 0.0194929], "jain": [0.287492, 0.05], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 101, "load": 150, "ctl": "beb", "cw": null, "thr": [15.6561, 16.8906], "jain": [0.123349, 0.0504353], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 101, "load": 150, "ctl": "static", "cw": [32, 32], "thr": [14.7285, 15.1655], "jain": [0.124739, 0.0502795], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 101, "load": 150, "ctl": "static", "cw": [64, 64], "thr": [9.24939, 18.5735], "jain": [0.14407, 0.100209], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 101, "load": 150, "ctl": "static", "cw": [128, 128], "thr": [8.82542, 9.02685], "jain": [0.14697, 0.0504706], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 101, "load": 150, "ctl": "static", "cw": [256, 256], "thr": [5.60909, 5.83488], "jain": [0.18717, 0.0507304], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "old", "seed": 101, "load": 150, "ctl": "static", "cw": [512, 512], "thr": [3.25045, 3.40964], "jain": [0.314154, 0.0512581], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 100, "load": 150, "ctl": "beb", "cw": null, "thr": [1.08023, 67.9134], "jain": [0.936818, 0.500365], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 100, "load": 150, "ctl": "static", "cw": [32, 32], "thr": [2.14097, 60.3647], "jain": [0.84036, 0.527741], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 100, "load": 150, "ctl": "static", "cw": [64, 64], "thr": [3.05389, 73.7547], "jain": [0.920517, 0.534805], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 100, "load": 150, "ctl": "static", "cw": [128, 128], "thr": [2.84597, 80.7381], "jain": [0.954169, 0.529371], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 100, "load": 150, "ctl": "static", "cw": [256, 256], "thr": [2.38139, 83.1731], "jain": [0.866253, 0.537866], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 100, "load": 150, "ctl": "static", "cw": [512, 512], "thr": [2.97592, 92.1918], "jain": [0.923852, 0.536087], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 101, "load": 150, "ctl": "beb", "cw": null, "thr": [1.67152, 66.8786], "jain": [0.9484, 0.495121], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 101, "load": 150, "ctl": "static", "cw": [32, 32], "thr": [1.88919, 64.4355], "jain": [0.955994, 0.471217], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 101, "load": 150, "ctl": "static", "cw": [64, 64], "thr": [2.86059, 77.2927], "jain": [0.973961, 0.52498], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 101, "load": 150, "ctl": "static", "cw": [128, 128], "thr": [2.63804, 87.6451], "jain": [0.93467, 0.528046], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 101, "load": 150, "ctl": "static", "cw": [256, 256], "thr": [2.75987, 91.2529], "jain": [0.934668, 0.528254], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "agg", "seed": 101, "load": 150, "ctl": "static", "cw": [512, 512], "thr": [3.23258, 91.4673], "jain": [0.987556, 0.530235], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 100, "load": 150, "ctl": "beb", "cw": null, "thr": [3.51685, 89.6837], "jain": [0.919466, 0.505023], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 100, "load": 150, "ctl": "static", "cw": [32, 32], "thr": [3.50873, 93.9445], "jain": [0.985264, 0.539387], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 100, "load": 150, "ctl": "static", "cw": [64, 64], "thr": [3.60782, 94.2451], "jain": [0.983651, 0.543079], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 100, "load": 150, "ctl": "static", "cw": [128, 128], "thr": [3.16598, 94.4773], "jain": [0.988485, 0.540268], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 100, "load": 150, "ctl": "static", "cw": [256, 256], "thr": [3.21308, 93.3143], "jain": [0.984669, 0.539734], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 100, "load": 150, "ctl": "static", "cw": [512, 512], "thr": [3.19359, 90.915], "jain": [0.985939, 0.537379], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 101, "load": 150, "ctl": "beb", "cw": null, "thr": [2.37164, 94.5472], "jain": [0.972108, 0.507593], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 101, "load": 150, "ctl": "static", "cw": [32, 32], "thr": [2.6754, 94.7275], "jain": [0.986873, 0.534253], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 101, "load": 150, "ctl": "static", "cw": [64, 64], "thr": [3.41614, 94.4172], "jain": [0.985362, 0.532381], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 101, "load": 150, "ctl": "static", "cw": [128, 128], "thr": [3.05714, 94.63], "jain": [0.982781, 0.536189], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 101, "load": 150, "ctl": "static", "cw": [256, 256], "thr": [3.11562, 93.5303], "jain": [0.982912, 0.533614], "cwcheck": "PASS", "assoc": "PASS"}
+{"cell": "dl", "mac": "aggrts", "seed": 101, "load": 150, "ctl": "static", "cw": [512, 512], "thr": [3.03277, 91.1067], "jain": [0.977734, 0.530923], "cwcheck": "PASS", "assoc": "PASS"}

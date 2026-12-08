@@ -56,6 +56,7 @@ uint32_t CW = 0;
 std::vector<NodeContainer> g_apBss;
 std::vector<uint32_t> g_apCwMin;
 std::vector<uint32_t> g_apCwMax;
+std::vector<uint32_t> g_apOwnCw, g_apAifsn, g_apTxopUs; // v5.2.0 --apOwnCw/--apAifsn/--apTxopUs: AP-node-only BE access parameters (0 = leave)
 std::vector<uint32_t> g_apCwOverride; // --apCws (empty = every AP uses CW)
 bool g_cwMinOnly = false; // --cwMinOnly: agent action sets MinCw only, MaxCw stays 1023 (BEB doubling kept); multi-AP only
 // v4.1.0 measurement modes (docs/design/measurement-modes-v4.1.0.md). Defaults keep every earlier run unchanged.
@@ -1161,6 +1162,22 @@ std::vector<bool> parseApList(std::string name, std::string arg, size_t apCount)
     return on;
 }
 
+// v5.2.0: comma list of non-negative integers, one per AP (empty string = none)
+std::vector<uint32_t> parseApList(const std::string &arg, size_t apCount, const char *name)
+{
+    std::vector<uint32_t> v;
+    std::stringstream ss(arg);
+    std::string token;
+    while (std::getline(ss, token, ','))
+        v.push_back(static_cast<uint32_t>(std::stoul(token)));
+    if (!v.empty() && v.size() != apCount)
+    {
+        std::cout << "Invalid --" << name << ": need one value per AP." << endl;
+        exit(1);
+    }
+    return v;
+}
+
 std::vector<uint32_t> parseApCws(std::string apCws, size_t apCount)
 {
     std::vector<uint32_t> cws;
@@ -1513,6 +1530,20 @@ void set_nodes(int channelWidth,
         else
             setApCw(apIndex, CW, CW);
     }
+    // v5.2.0 (ADR-0011): AP-node-only BE access parameters, after the BSS-wide CW. Default: nothing changes.
+    for (uint32_t apIndex = 0; apIndex < g_apBss.size(); ++apIndex)
+    {
+        std::string path = beTxopPath(g_apBss.at(apIndex).Get(0)->GetId());
+        if (!g_apOwnCw.empty() && g_apOwnCw.at(apIndex) > 0)
+        {
+            Config::Set(path + "/MinCw", UintegerValue(g_apOwnCw.at(apIndex)));
+            Config::Set(path + "/MaxCw", UintegerValue(g_apOwnCw.at(apIndex)));
+        }
+        if (!g_apAifsn.empty() && g_apAifsn.at(apIndex) > 0)
+            Config::Set(path + "/Aifsn", UintegerValue(g_apAifsn.at(apIndex)));
+        if (!g_apTxopUs.empty() && g_apTxopUs.at(apIndex) > 0)
+            Config::Set(path + "/TxopLimit", TimeValue(MicroSeconds(g_apTxopUs.at(apIndex))));
+    }
 }
 
 void set_sim(bool tracing, bool dry_run, bool disableGym, int warmup, uint32_t openGymPort, YansWifiPhyHelper phy, NetDeviceContainer apDevice, int end_delay, Ptr<FlowMonitor> &monitor, FlowMonitorHelper &flowmon)
@@ -1663,6 +1694,7 @@ int main(int argc, char *argv[])
     string scenario = "basic";
     string apStaCountsArg = "";
     string apCwsArg = "";
+    string apOwnCwArg = "", apAifsnArg = "", apTxopArg = "";
     string schedAArg = "";
     string schedBArg = "";
     string apHiddenArg = "";
@@ -1732,6 +1764,9 @@ int main(int argc, char *argv[])
     cmd.AddValue("staAmpdu", "STA A-MPDU max bytes (0 = off). Default: 0", g_staAmpdu);
     cmd.AddValue("apAmpdu", "AP A-MPDU max bytes (0 = off, 65535 = on). Default: -1 = not set, which behaves like 0 (v4.2.0)", g_apAmpdu);
     cmd.AddValue("addBaVo", "v5.0.0 (ADR-0011): send ADDBA responses through AC_VO so a saturated BE queue cannot starve them. Default: false", g_addBaVo);
+    cmd.AddValue("apOwnCw", "v5.2.0: comma list, BE CW (min=max) of the AP node only (STAs keep the BSS CW); 0 = leave. Default: none", apOwnCwArg);
+    cmd.AddValue("apAifsn", "v5.2.0: comma list, BE AIFSN of the AP node only; 0 = leave. Default: none", apAifsnArg);
+    cmd.AddValue("apTxopUs", "v5.2.0: comma list, BE TXOP limit (us) of the AP node only; 0 = leave. Default: none", apTxopArg);
     cmd.AddValue("beTxopUs", "BE TXOP limit in us (0 = off). Default: 0", g_beTxopUs);
     cmd.AddValue("offeredLoad", "Per-STA offered load in Mbps. Default: 150", offeredLoad);
 
@@ -1744,6 +1779,9 @@ int main(int argc, char *argv[])
         exit(1);
     }
     g_apCwOverride = parseApCws(apCwsArg, apStaCounts.size());
+    g_apOwnCw = parseApList(apOwnCwArg, apStaCounts.size(), "apOwnCw");
+    g_apAifsn = parseApList(apAifsnArg, apStaCounts.size(), "apAifsn");
+    g_apTxopUs = parseApList(apTxopArg, apStaCounts.size(), "apTxopUs");
     if (!schedAArg.empty())
     {
         g_schedA = parseApList("schedA", schedAArg, apStaCounts.size());

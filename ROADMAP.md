@@ -165,7 +165,7 @@
 - Plan: `docs/planning/throughput-plan-v5.md`; decision: ADR-0011. `feature/v4` is frozen at `v4.2.0`.
 - v5.0.0 P0 correctness and measurement (BlockAck starvation, metrics, warm-up, optimized build, ns-3.36 trial, gates G0 and G0b). Status: ✅ code done 2026-12-08 on `feature/v5` (gate G0 met; `--addBaVo` fixes ADDBA starvation; G0b: stay on ns-3.29, ns-3.36 trial in `tools/ns336/`); `docs/results/p0-blockack-v5.0.0.md`. Tag `v5.0.0` pending xyz.
 - v5.1.0 P1 re-baseline on a correct MAC (gate G1: CW headroom). Status: ✅ done 2026-12-09, gate G1 MET (static CW beats BEB by +53 % / +20 % / +32 % held out on s2 agg / s2 agg+RTS / s4 agg; s4 agg+RTS only +3.6 %); chain middle AP still starved. `docs/results/p1-rebaseline-v5.1.0.md`. Tag `v5.1.0` pending xyz.
-- v5.2.0 P2 fairness and downlink under aggregation (gate G2). Status: planned.
+- v5.2.0 P2 fairness and downlink under aggregation (gate G2). Status: ✅ done 2026-12-09, gate G2 MET: chain middle AP at floor 10/10 held-out seeds with static 512,64,512 (BEB 0); downlink AP restored from share 0.03 to 0.45 with new `--apOwnCw`. `docs/results/p2-fairness-downlink-v5.2.0.md`. Tag `v5.2.0` pending xyz.
 - v5.3.0 P3 learned joint CW + aggregation control, only if G1 passes (gate G3). Status: planned.
 - v5.4.0 P4 integration and report. Status: planned.
 

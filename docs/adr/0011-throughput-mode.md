@@ -23,3 +23,6 @@ Plan: `docs/planning/throughput-plan-v5.md` (artifact KDDzcZq5GXBHfPxJd448Jj).
 - Old results stay valid for the old config; new cells need new oracle and BEB references.
 - Learner observations change meaning (loss per A-MPDU), so learners must be retrained in P3.
 - Gates are pre-registered per phase (intersection-union tests as in v4).
+
+## Update 2026-12-09 (v5.2.0)
+- Added AP-node-only EDCA flags `--apOwnCw`, `--apAifsn`, `--apTxopUs` (default none, outputs unchanged). Needed because aggregation turns the downlink AP into a starved single contender and a BSS-wide CW cannot fix it.

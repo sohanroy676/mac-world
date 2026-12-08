@@ -13,6 +13,13 @@ CELLS = {
   "s2": dict(counts="10,20", extra=["--trafficStart=1.5"], grid=[(c, c) for c in (16, 32, 64, 128, 256, 512)]),
   "s4": dict(counts="10,10,10", extra=["--apHidden=1-3", "--trafficStart=2"],
              grid=[(e, m, e) for e in (32, 64, 128, 256) for m in (32, 128, 512, 1024)]),
+  # v5.2.0 P2: small middle CW to serve the hidden-node victim
+  "s4x": dict(counts="10,10,10", extra=["--apHidden=1-3", "--trafficStart=2"],
+              grid=[(e, m, e) for e in (128, 256, 512) for m in (16, 24, 32, 64)]),
+  "s4y": dict(counts="10,10,10", extra=["--apHidden=1-3", "--trafficStart=2"],
+              grid=[(1024, m, 1024) for m in (32, 64, 128)]),
+  # v5.2.0 P2: downlink-only AP1 vs both-direction AP2
+  "dl": dict(counts="10,10", extra=["--apDir=d,b", "--trafficStart=1.5"], grid=[(c, c) for c in (32, 64, 128, 256, 512)]),
 }
 def jobs(cells, seeds, macs, load):
     for cell in cells:
