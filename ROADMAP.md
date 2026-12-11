@@ -168,6 +168,7 @@
 - v5.2.0 P2 fairness and downlink under aggregation (gate G2). Status: ✅ done 2026-12-09, gate G2 MET: chain middle AP at floor 10/10 held-out seeds with static 512,64,512 (BEB 0); downlink AP restored from share 0.03 to 0.45 with new `--apOwnCw`. `docs/results/p2-fairness-downlink-v5.2.0.md`. Tag `v5.2.0` pending xyz.
 - v5.3.0 P3 learned joint CW + aggregation control, only if G1 passes (gate G3). Status: ✅ done 2026-12-09, gate G3 NOT met (negative result): independent, global, kwdirect(+floor) and shared RAFA do not reach the static role-aware setting on the hidden chain (middle AP 0-5 Mbps vs 23-36). `docs/results/p3-learned-control-v5.3.0.md`. Tag `v5.3.0` pending xyz.
 - v5.4.0 P4 integration and report. Status: ✅ done 2026-12-10 (240 runs, seeds 200-209): v5 stack vs 802.11 default (agg+RTS): s2 saturated +19.6 %, chain middle AP 0 -> 16.9 Mbps (total -15 %), downlink AP 3.9 -> 42.2 Mbps at equal total. `docs/results/p4-integration-v5.4.0.md`. Tag `v5.4.0` pending xyz. Optional extensions (PHY, channels, OBSS-PD, 4-10 AP cells, learner redesign) not started.
+- v5.5.0 robustness at 20 s (reduced from 30 s for compute): ✅ 2026-12-12, gate H1 met for signs (s2 +19.5 %, chain middle AP 0 to 38 Mbps, downlink AP 4.3 to 49 Mbps); `docs/results/v5.5.0-robustness.md`. Next v5.6.0 (4-10 APs). Continuation plan: https://claude.ai/artifact/1retUCig1y779WtvaQNG46
 
 ## Not Planned for v1
 
