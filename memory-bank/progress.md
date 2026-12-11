@@ -5,6 +5,8 @@
      For the forward-looking feature plan, see ROADMAP.md instead —
      don't duplicate the full plan here, just what's actually in motion. -->
 
+- 2026-12-12: v5.4.1 housekeeping + v5.5.0 robustness (20 s, seeds 300-306) done, H1 met for signs; docs/results/v5.5.0-robustness.md. Next v5.6.0.
+
 - 2026-12-10: v5.4.0 P4 done (240 runs, held-out seeds 200-209); v5 core plan complete. docs/results/p4-integration-v5.4.0.md.
 
 - 2026-12-09: v5.3.0 P3 done: negative result, no learner reaches static 512,64,512 on the chain; trainer got --ns3Extra. docs/results/p3-learned-control-v5.3.0.md.
