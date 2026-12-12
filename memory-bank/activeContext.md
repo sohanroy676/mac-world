@@ -241,3 +241,5 @@ Validation notes for later milestones:
 - Word report `docs/reports/final-report-v4.1.0/out/MAC-WORLD-Final-Report-v4.1.0.docx` (47 pages, built by `build.sh`). Part I = mentor scenarios verbatim (word check vs the source passes) filled from waves rs1, rs2a, rs2b, rs2c (seeds 400-409, 17 cells, xyz's own Actions only). Part II = full report.
 - Open: xyz review; PR into `feature/v4` (not merged). Deferred to post-report: UL/DL, graded interference, OBSS-PD (`docs/planning/post-report-todo.md`).
 - The table of contents is a field; Word fills it on open (accept the update prompt).
+
+**UPDATE 2026-12-12 (CONECCT 2027 paper, branch `paper/conecct-2027` from `feature/v5`):** conference paper draft in `paper/conecct2027/` (`main.tex`, `main.pdf`, `make_fig.py`, 4 pages IEEEtran, anonymous). Uses only existing results (v2.2.0, wave3a/4a, v5.2.0-v5.5.0). Open: CONECCT 2027 official site lists submission deadline 30 Apr 2027 (mentor said Dec 15, to confirm); 2027 CFP page limit/template not yet published; bib entries to verify before submission.

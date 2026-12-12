@@ -1,0 +1,198 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{textcomp}
+\usepackage{microtype}
+
+\begin{document}
+
+\title{When Do Learned Contention-Window Agents Help in Multi-AP Wi-Fi? A Reproducible ns-3 Study with Fairness Floors}
+
+% Double-blind submission: no author information.
+\author{\IEEEauthorblockN{Anonymous Author(s)}
+\IEEEauthorblockA{Anonymous Institution}}
+
+\maketitle
+
+\begin{abstract}
+Deep reinforcement learning (DRL) has been proposed to tune the 802.11 contention window (CW), with OSCAR as a recent single-AP example. We extend OSCAR to several APs in one ns-3 simulation, each AP with its own DDPG agent and its own CW, and test the extension against binary exponential backoff (BEB) and non-learned controllers. We score methods by the share of a validated static ceiling they reach in the worst cell, subject to per-AP fairness floors. Three results follow. (i) Independent per-AP agents do not beat BEB on average (\(-5.6\%\pm76\%\) at two APs, \(-46\%\) at ten APs), whereas one shared CW gives \(+33\%\). (ii) Across a tournament of ten methods on three cells, no learner works in every cell; the best online controller is a non-learned gradient search that reaches 0.85 of the ceiling in its worst cell (target 0.95, missed). (iii) Our MAC baseline was itself flawed: A-MPDU was off, and turning it on exposed an ns-3.29 block-ack bug that starves stations. After fixing it, aggregation with RTS gives the largest gain, and a role-aware static CW adds \(+19.5\%\) total throughput on two saturated APs, lifts a hidden-node chain's middle AP from 0 to 38~Mbps, and lifts a starved downlink AP from 4.3 to 49~Mbps (held-out seeds). The learned agents do not find these settings. All runs are simulated, short, and on ns-3.29.
+\end{abstract}
+
+\begin{IEEEkeywords}
+IEEE 802.11, contention window, deep reinforcement learning, multi-AP, fairness, ns-3
+\end{IEEEkeywords}
+
+\section{Introduction}
+In 802.11 the contention window (CW) sets how long a station backs off before it transmits. BEB doubles the CW after a loss and resets it after a success, which wastes airtime when many stations compete. OSCAR \cite{oscar} trains one DDPG agent \cite{ddpg} to choose the CW of a single AP from the observed loss rate, and reports +11\% to +40\% throughput over 802.11 for 15 to 50 stations in ns-3. Other DRL designs target the CW per AP or per station, for example CCOD \cite{ccod} and drlCW \cite{drlcw}.
+
+Two questions remain open for deployments with several APs. First, does the OSCAR recipe still help when every AP learns on its own, so that each agent sees the others only as noise? Second, how should such controllers be judged? Mean throughput hides a starved AP, and a gain over BEB says little about the distance to the best static setting.
+
+This paper reports a measurement study, not a new learning algorithm. Our contributions are:
+\begin{itemize}
+\item a multi-AP extension of the OSCAR/ns3-gym pipeline with strict per-AP isolation of observations, rewards, CWs and statistics;
+\item an evaluation protocol with a share-of-ceiling score, per-AP floors, paired seeds and held-out seeds, applied to ten controllers;
+\item a MAC audit that finds A-MPDU switched off in our earlier baseline and an ns-3.29 ADDBA starvation bug, with a guarded fix;
+\item a negative result: on the corrected MAC, a role-aware static CW gives clear gains and rescues starved APs, and none of our learned or online controllers finds them.
+\end{itemize}
+
+\section{Related Work}
+OSCAR \cite{oscar} is the starting point of this work: state is the previous loss rate, reward is the frames received in the epoch, one agent per AP. CCOD \cite{ccod} uses a DDPG-style agent for CW optimization in 802.11ax. drlCW \cite{drlcw} gives each AP a DDQN-LSTM agent with beacon-shared neighbour information and a reward that is positive only if the agent is no worse than CSMA; its gate is the closest prior idea to our fairness floor. Non-learned controllers are the natural rivals: Idle Sense \cite{idlesense}, the control-theoretic DAC of Patras et al.\ \cite{patras}, and BLADE \cite{blade}, a distributed rule for tail latency. Hao et al.\ \cite{hao} study in-context learning of the CW with a transformer, and Nunez et al.\ \cite{nunez} use PPO for multi-AP scheduling rather than CW. To our knowledge none of these papers compares learned CW agents with Idle Sense or a gradient-search controller across hidden-node and uneven-load multi-AP cells with fairness floors; this is a limited literature check (2023--2026, not a systematic review).
+
+\section{Simulation and Method}
+\subsection{Testbed}
+We use ns-3.29 with ns3-gym \cite{ns3gym}, one simulation process and \(N\) APs, each with its stations (STAs) on one 5~GHz channel. Each AP has its own DDPG actor--critic agent, and the AP writes its chosen CW to its STAs every 10~ms. An agent sees only its own loss observation and reward; no AP reads another's statistics. Reward is per-AP normalized goodput. Cells (all uplink unless noted, saturated unless noted):
+\textbf{S2}: two APs with 20 and 40 STAs in one collision domain.
+\textbf{S4}: three APs with 10 STAs each; APs 1 and 3 are hidden from each other, the middle AP hears both.
+\textbf{S5a}: S4 with offered load 150, 150 and 1~Mbps per STA.
+Section~\ref{sec:v5} adds a 2-AP cell with 10 STAs each (``2~AP'') and a downlink cell (AP~1 downlink only, AP~2 both directions).
+
+\subsection{Scoring}
+Utility is the station-weighted \(\alpha\)-fair sum of per-AP throughput, \(\alpha\in\{0,1,4\}\) (sum, proportional fair, near max-min). The ceiling is the best floor-feasible static point from a search of 4,723 runs and validated on separate seeds. A seed is feasible only if every AP keeps at least 0.95 of its BEB throughput. The \emph{share} is \((U-U_\mathrm{BEB})/(U_\mathrm{ceil}-U_\mathrm{BEB})\) with BEB paired per seed; infeasible seeds count as 0. The worst-cell share is the headline number. Tuning uses selection seeds only; reported numbers use other seeds. Intervals are 95\% \(t\)-intervals.
+
+\section{Learned Agents Against BEB and Online Rivals}
+\subsection{Independent OSCAR-style agents}
+Table~\ref{tab:v2} shows runs on a fixed-binary build, 15~s, 3 seeds, 20 and 40 STAs, aggregate Mbps with paired differences against BEB. Independent agents are statistically indistinguishable from BEB at two APs and fall as APs are added at a fixed 60 STAs, while a single CW shared by all APs gains about a third. At offered load 1~Mbps per STA the independent agents lose 59\% (\(-58.8\pm50.3\%\)).
+
+\begin{table}[t]
+\caption{Aggregate throughput vs.\ BEB, 60 STAs split over \(N\) APs, 15 s, 3 seeds (mean \(\pm\) 95\% CI of paired \%).}
+\label{tab:v2}
+\centering
+\small
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+\(N\) & BEB (Mbps) & Global CW & Independent \\
+\midrule
+2 & 27.4 & \(+32.3\pm26.3\%\) & \(+3.8\pm27.2\%\) \\
+4 & 27.6 & \(+29.5\pm27.5\%\) & \(-27.0\pm21.8\%\) \\
+6 & 28.1 & \(+31.5\pm18.9\%\) & \(-35.8\pm109.7\%\) \\
+10 & 27.9 & \(+32.2\pm23.9\%\) & \(-46.2\pm12.2\%\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tournament across cells}
+We then ran a tournament on S2, S4 and S5a at \(\alpha\in\{0,1,4\}\) (nine cell--\(\alpha\) pairs; 60~s, 10 seeds, scored on seconds 30--60). Rivals were tuned once on seeds 0--3. Table~\ref{tab:tour} gives the worst-cell share of the main methods. \emph{kwdirect} is a gradient-search controller with a floor penalty that sees all APs' goodput; it is central and not isolated per AP, so it is a reference, not a like-for-like rival of per-AP agents. Learner rows use the best training seed per cell, selected on seeds 0--2.
+
+\begin{table}[t]
+\caption{Worst-cell share of the validated ceiling over nine cell--\(\alpha\) pairs (Wave 3a, 10 seeds). Negative: worse than BEB.}
+\label{tab:tour}
+\centering
+\small
+\begin{tabular}{@{}lr|lr@{}}
+\toprule
+Method & Worst & Method & Worst \\
+\midrule
+kwdirect (central) & 0.90 & Idle Sense & \(-0.34\) \\
+Static, one plan (F1) & 0.80 & BLADE & \(-0.53\) \\
+Global-CW DDPG & 0.60 & DAC & \(-0.14\) \\
+Per-AP PF-reward DDPG & \(-2.11\) & Shared DDPG & \(-1.91\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The best online method is the non-learned kwdirect, with worst-cell share 0.90 on 10 seeds. A confirmation on 20 further seeds with 300~s runs (760 runs) gives 0.85 in the worst cell (S4, \(\alpha=1\)); the other eight pairs are 0.93--1.02. The pre-set target of 0.95 is \emph{not} met. The per-AP and shared learners lose throughput to BEB in S4 at \(\alpha=0\) (about \(-1.9\)), and a learner that is good in one cell family (Global on S2: 0.97--0.98) does not cover the others. kwdirect is not shown non-inferior to the static plan (intersection-union \(p=0.83\), margin 0.05), and with 100~ms updates and \(2^k-1\) CW rounding its worst share drops to 0.41. The same pattern held on graded interference and on uplink/downlink mixes: kwdirect beats BEB on uplink and mixed cells (\(p<10^{-9}\), 20 seeds) but stays weak on downlink-only cells (share 0.41 and 0.01 at \(\alpha=1\)).
+
+\section{A Corrected MAC Baseline}
+\label{sec:mac}
+While looking for the cause of the downlink weakness we audited the MAC settings. Two facts, both traced in the ns-3.29 code and logs:
+\begin{itemize}
+\item \textbf{A-MPDU was effectively off.} In all earlier runs the STAs did not aggregate, and the AP attribute was never set, so the AP did not aggregate either. Every earlier result therefore describes a non-aggregating MAC, which is not the 802.11 default.
+\item \textbf{Turning A-MPDU on starves stations.} With 20 saturated STAs, the AP answers ADDBA requests by queueing the responses in its best-effort queue. Behind a long contention delay (about 0.6~s for the first response), later responses exceed the 500~ms queue lifetime and are dropped. Nine of ten STAs then keep the block-ack agreement pending forever, since ns-3.29 has no ADDBA timeout. In one 2-AP run AP1 got 8.8~Mbps against 75.7~Mbps for AP2 (Jain 0.1 on AP1). Sending the ADDBA responses through the voice queue (a guarded, default-off change to the ns-3 source) removes it: both APs then deliver 35--40~Mbps.
+\end{itemize}
+The earlier +140\% gain from enabling STA aggregation partly came from this bug, so we do not use it. We stayed on ns-3.29: a trial on ns-3.36 gave different baseline throughput (24.1 vs 37.2~Mbps on one 2-AP, 3~s test cell), which would invalidate all earlier numbers.
+
+\section{Role-Aware CW on the Corrected MAC}
+\label{sec:v5}
+\subsection{Setup}
+The ``802.11 default'' reference is now BEB with A-MPDU on at STAs and APs, the ADDBA fix, and RTS/CTS. Starting from it, we search small static grids on selection seeds for per-BSS CWs, and for one extra parameter: an AP-only CW, which changes only the AP node, not its STAs. The static settings are: 2~AP, BSS CW 256 and 256; chain, CW 512, 32, 512 (after retuning at 20~s; 512, 64, 512 at 6~s); downlink, BSS CW 128 with AP~1 alone at CW 6. No setting was chosen on a held-out seed. Runs are 20~s with 7 held-out seeds (300--306) and a saturated and a 0.6-of-capacity load.
+
+\subsection{Results}
+The largest single gain comes from the MAC, not from CW. On saturated 2~AP with 6~s runs (10 held-out seeds), BEB total throughput goes 25.4 (v4 MAC) \(\rightarrow\) 56.6 (A-MPDU) \(\rightarrow\) 82.1 (A-MPDU+RTS) \(\rightarrow\) 98.2~Mbps (role-aware CW), with non-overlapping intervals for the last step (Fig.~\ref{fig:one}b). The comparison that matters is against the 82.1~Mbps default, not against the old 25.4~Mbps.
+
+Table~\ref{tab:ladder} lists the 6~s ladder for all three cells (the chain and downlink v5 settings were 512,64,512 and the same downlink setting). Table~\ref{tab:v5} gives the held-out result at 20~s. Under saturation, the role-aware setting gives \(+19.5\%\) total throughput on 2~AP and raises the worst AP from 33.8 to 38.3~Mbps. On the hidden-node chain, BEB leaves the middle AP at 0.0~Mbps on every seed; the role-aware setting serves it at 38.0~Mbps, at a cost of 13.9\% total throughput. On the downlink cell the AP that competes as one contender against 10 uplink STAs rises from 4.3 to 49.2~Mbps, and total throughput is 7.7\% higher. At 0.6 load the picture is mixed: the chain gains \(+18.7\%\) total and a min-AP of 31.7 vs 16.7~Mbps, 2~AP gains 3.9\%, and the downlink total falls 11.6\% while its min-AP improves (26.9 vs 21.2). Where BEB is already fair (unsaturated 2~AP and downlink) the gain is small or trades one AP against another.
+
+
+\begin{table}[t]
+\caption{MAC ladder, saturated, 6 s, held-out seeds 200--209 (\(n=10\)). Total Mbps (95\% CI) and worst-AP Mbps. v5 = default+RTS plus role-aware CW.}
+\label{tab:ladder}
+\centering
+\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Cell & Config & Total & Min AP \\
+\midrule
+2 AP & v4 MAC (A-MPDU off) & \(25.4\pm0.1\) & 9.1 \\
+ & default (A-MPDU) & \(56.6\pm1.3\) & 21.2 \\
+ & default+RTS & \(82.1\pm1.4\) & 30.2 \\
+ & v5 & \(98.2\pm0.4\) & 32.6 \\
+Chain & v4 MAC & \(52.7\pm0.2\) & 1.0 \\
+ & default+RTS & \(176.1\pm2.5\) & 0.0 \\
+ & v5 & \(150.1\pm2.5\) & 16.9 \\
+Down & v4 MAC & \(32.6\pm0.6\) & 13.5 \\
+ & default+RTS & \(95.0\pm1.4\) & 3.9 \\
+ & v5 & \(94.7\pm0.1\) & 42.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Role-aware static CW vs.\ BEB, both on the corrected MAC (A-MPDU+RTS), held-out seeds 300--306 (\(n=7\)), 20 s. Total and worst-AP throughput in Mbps (mean).}
+\label{tab:v5}
+\centering
+\small
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Cell & Load & \multicolumn{2}{c}{Total} & Gain & \multicolumn{2}{c}{Min AP} \\
+ & & BEB & Role & & BEB & Role \\
+\midrule
+2 AP & sat & 96.7 & 115.5 & \(+19.5\%\) & 33.8 & 38.3 \\
+2 AP & 0.6 & 42.9 & 44.6 & \(+3.9\%\) & 14.5 & 14.9 \\
+Chain & sat & 206.1 & 177.2 & \(-13.9\%\) & 0.0 & 38.0 \\
+Chain & 0.6 & 80.1 & 95.0 & \(+18.7\%\) & 16.7 & 31.7 \\
+Down & sat & 103.8 & 111.4 & \(+7.7\%\) & 4.3 & 49.2 \\
+Down & 0.6 & 74.3 & 65.7 & \(-11.6\%\) & 21.2 & 26.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig1.pdf}
+\caption{(a) Throughput of the worst AP, BEB vs.\ role-aware CW, saturated, 20~s, seeds 300--306. (b) Total throughput on saturated 2~AP as MAC settings are added; last bar adds role-aware CW (6~s, seeds 200--209).}
+\label{fig:one}
+\end{figure}
+
+\subsection{Learned controllers on the chain}
+We tried the learners on the chain with the corrected MAC (single seed, 30~s, one training run each, so screening only). Middle-AP throughput was: independent DDPG 0.0, Global DDPG 0.0, kwdirect 0.1, kwdirect with a 10~Mbps floor 4.9, shared RAFA with a fair reward and floor about 4, against 23--36~Mbps for the static pair. Floored kwdirect drove all CWs to the 1024 limit; shared RAFA converged to about 950 for every AP. None found the asymmetric pattern, a small middle CW with large edge CWs, that the grid found. Our explanation is an inference, not a tested cause: a starved AP has near-zero goodput, so its local loss and reward give no gradient toward a lower CW, and the shared action range favours uniform CWs.
+
+\section{Limitations}
+\begin{itemize}
+\item Everything is simulation in ns-3.29 with a single channel and fixed station positions; no hardware or traces.
+\item Runs are short: 6~s for the MAC ladder, 20~s for Table~\ref{tab:v5} (a 30~s chain run took 17 CPU-minutes), 60--300~s for the tournament. Seeds are 7--20. Some intervals are wide.
+\item The role-aware CWs are grid-found static values from small grids on two to three selection seeds. They need knowing which AP is the hidden-node middle or the downlink AP, so they are not a deployable controller. The AP-only CW is an ordinary EDCA parameter but may not be user-settable per AP on commodity hardware.
+\item The chain CW at 20~s differs from that at 6~s, so chain sizes in the two settings are not directly comparable. The 6~s ladder (Fig.~\ref{fig:one}b) was measured on different seeds than Table~\ref{tab:v5}.
+\item The ADDBA fix is an edit to ns-3.29 source, off by default; whether other ns-3 versions or real stacks behave likewise was not checked (ns-3.36 showed no starvation on one seed, untraced).
+\item The learner results use limited training (a few episodes, a few training seeds) and CPUs of mixed vendors; learner reruns are bit-identical only within one CPU vendor. A better learner design could change the negative result.
+\item The tournament target (0.95 worst-cell share) was our own hypothesis and was missed; kwdirect sees all APs and is not a per-AP agent. The literature check in Section II is not systematic.
+\end{itemize}
+
+\section{Conclusion}
+On the evidence here, extending OSCAR to several independent per-AP agents does not reliably beat BEB, and no learner or online method we tried works in every cell. The largest practical gains came from correcting the MAC baseline and from role-aware CWs that serve the APs BEB starves. These come from a grid search with prior knowledge of each AP's role, and no learner reproduced them. Open questions are a learner with role-asymmetric actions or an AP-only CW action, longer runs, and 4 to 10 AP cells on the corrected MAC.
+
+\begin{thebibliography}{99}
+\bibitem{oscar} L.~Grasso, R.~Raftopoulos, and G.~Schembra, ``OSCAR: A contention window optimization approach using deep reinforcement learning,'' in \emph{Proc.\ IEEE ICC}, 2023, doi:10.1109/ICC45041.2023.10279663.
+\bibitem{ccod} W.~Wydma\'nski and S.~Szott, ``Contention window optimization in IEEE 802.11ax networks with deep reinforcement learning,'' arXiv:2003.01492.
+\bibitem{drlcw} Z.~Yan, Q.~Du, Y.~Zhang, and Y.~Dong, ``Deep reinforcement learning based contention window optimization for IEEE 802.11bn,'' in \emph{Proc.\ IEEE VTC-Spring}, 2024.
+\bibitem{ddpg} T.~P.~Lillicrap \emph{et al.}, ``Continuous control with deep reinforcement learning,'' arXiv:1509.02971, 2015.
+\bibitem{ns3gym} P.~Gaw{\l}owicz and A.~Zubow, ``ns3-gym: Extending OpenAI Gym for networking research,'' arXiv:1810.03943, 2018.
+\bibitem{idlesense} M.~Heusse, F.~Rousseau, R.~Guillier, and A.~Duda, ``Idle Sense: An optimal access method for high throughput and fairness in rate diverse wireless LANs,'' in \emph{Proc.\ ACM SIGCOMM}, 2005.
+\bibitem{patras} P.~Patras, A.~Banchs, P.~Serrano, and A.~Azcorra, ``A control-theoretic approach to distributed optimal configuration of 802.11 WLANs,'' \emph{IEEE Trans.\ Mobile Comput.}, vol.~10, no.~6, 2011.
+\bibitem{blade} BLADE: adaptive Wi-Fi contention control for next-generation real-time communication, in \emph{Proc.\ USENIX NSDI}, 2026 (arXiv:2603.16119).
+\bibitem{hao} Y.~Hao \emph{et al.}, ``To theoretically understand transformer-based in-context learning for optimizing CSMA,'' arXiv:2508.09146.
+\bibitem{nunez} D.~Nunez \emph{et al.}, ``DRL-based scheduling for Wi-Fi multi-AP coordination,'' arXiv:2507.19377.
+\end{thebibliography}
+
+\end{document}
