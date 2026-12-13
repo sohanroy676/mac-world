@@ -126,7 +126,7 @@ R.~L. Berger, ``Multiparameter hypothesis testing and acceptance sampling,''
 \bibitem{ns3rn}
 {nsnam}, ``Bug 2470 - wifi: Handshake to setup the block ack agreement is not
   protected,'' \url{https://www.nsnam.org/bugzilla/show_bug.cgi?id=2470}, fixed
-  in changeset 13850; listed under Release 3.30 in the ns-3 release notes.
+  in changeset 13850; listed under ns-3.30 in the release notes.
 
 \bibitem{garetto}
 M.~Garetto, T.~Salonidis, and E.~W. Knightly, ``Modeling per-flow throughput

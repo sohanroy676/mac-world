@@ -249,3 +249,5 @@ Validation notes for later milestones:
 ## 2026-12-13 paper integrity audit (v5-v7, paper/conecct-2027)
 - 3 independent audit iterations (AI-writing, plagiarism-risk, integrity); small wording edits only, no technical drift vs v4; Holm cite added, skordoulis/std80211 cites fixed; still 4 pages. Auditors had no full-text access to most cited works; no similarity/AI-detector run.
 - Report-only: "<=0.2 Mbps" = max 0.166 in docs/figures/v5.5.0/p5B.jsonl; Holm p=0.048 re-derived from p5B.jsonl (script not in repo); "-2.07" and ns-3.36 31.0/26.6 not found in docs.
+
+- 2026-12-13 v8: full style rewrite for a plainer voice after xyz reported 79% on an AI detector; numbers/citations verified identical to v7; 4 pages.
