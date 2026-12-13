@@ -37,6 +37,12 @@ T.~P. Lillicrap, J.~J. Hunt, A.~Pritzel, N.~Heess, T.~Erez, Y.~Tassa,
   learning,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2016,
   arXiv:1509.02971.
 
+\bibitem{skordoulis}
+D.~Skordoulis, Q.~Ni, H.-H. Chen, A.~P. Stephens, C.~Liu, and A.~Jamalipour,
+  ``{IEEE} 802.11n {MAC} frame aggregation mechanisms for next-generation
+  high-throughput {WLANs},'' \emph{IEEE Wireless Commun.}, vol.~15, no.~1, pp.
+  40--47, 2008.
+
 \bibitem{ccod}
 W.~Wydma{\'n}ski and S.~Szott, ``Contention window optimization in {IEEE}
   802.11ax networks with deep reinforcement learning,'' in \emph{Proc. IEEE
@@ -117,16 +123,10 @@ J.~Mo and J.~Walrand, ``Fair end-to-end window-based congestion control,''
 R.~L. Berger, ``Multiparameter hypothesis testing and acceptance sampling,''
   \emph{Technometrics}, vol.~24, no.~4, pp. 295--300, 1982.
 
-\bibitem{skordoulis}
-D.~Skordoulis, Q.~Ni, H.-H. Chen, A.~P. Stephens, C.~Liu, and A.~Jamalipour,
-  ``{IEEE} 802.11n {MAC} frame aggregation mechanisms for next-generation
-  high-throughput {WLANs},'' \emph{IEEE Wireless Commun.}, vol.~15, no.~1, pp.
-  40--47, 2008.
-
 \bibitem{ns3rn}
 {nsnam}, ``Bug 2470 - wifi: Handshake to setup the block ack agreement is not
   protected,'' \url{https://www.nsnam.org/bugzilla/show_bug.cgi?id=2470}, fixed
-  in ns-3.30 per its release notes.
+  in changeset 13850; listed under Release 3.30 in the ns-3 release notes.
 
 \bibitem{garetto}
 M.~Garetto, T.~Salonidis, and E.~W. Knightly, ``Modeling per-flow throughput
@@ -136,5 +136,9 @@ M.~Garetto, T.~Salonidis, and E.~W. Knightly, ``Modeling per-flow throughput
 \bibitem{leith}
 D.~J. Leith, P.~Clifford, D.~Malone, and A.~Ng, ``{TCP} fairness in 802.11e
   {WLANs},'' \emph{IEEE Commun. Lett.}, vol.~9, no.~11, pp. 964--966, 2005.
+
+\bibitem{holm}
+S.~Holm, ``A simple sequentially rejective multiple test procedure,''
+  \emph{Scand. J. Statist.}, vol.~6, no.~2, pp. 65--70, 1979.
 
 \end{thebibliography}
