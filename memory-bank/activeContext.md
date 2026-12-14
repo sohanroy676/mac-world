@@ -253,3 +253,4 @@ Validation notes for later milestones:
 - 2026-12-13 v8: full style rewrite for a plainer voice after xyz reported 79% on an AI detector; numbers/citations verified identical to v7; 4 pages.
 - 2026-12-14 v9: prose rebuilt from xyz-supplied paraphrase, facts corrected to v8; authors added (M Pranay Reddy, Sohan Roy Talari, Vasavi College of Engineering) with \blindtrue toggle for double-blind; 4 pages both ways.
 - 2026-12-14 v10: prose rebuilt from second xyz paraphrase, facts corrected to v9; 4 pages.
+- 2026-12-14 v11: 6-page version for mentor feedback: Alg. 1 (per-AP DDPG), Alg. 2 (CSA), Baselines section, 3 figures (make_figs.py, p5B.jsonl), new conclusion; fixed OSCAR hyper-parameter claim (our settings follow OSCAR code; 0.9/0.1 are its paper values) and loss-proxy definition.

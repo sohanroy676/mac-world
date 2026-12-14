@@ -6,6 +6,8 @@
 \usepackage{url}
 \usepackage{textcomp}
 \usepackage{microtype}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
 
 % Set \blindtrue for the double-blind submission (hides the author block).
 \newif\ifblind
@@ -68,8 +70,74 @@ DDPG & actor/critic $2\times128$ hidden units, Adam $4\cdot10^{-4}$/$4\cdot10^{-
 \end{tabular}
 \end{table}
 
-\subsection{Controllers and information}
-\emph{Independent} agents follow OSCAR. Each AP has one DDPG agent whose state is its own loss rate and whose reward is its own normalised goodput; no AP reads another AP's statistics. Our DDPG settings (Table~\ref{tab:setup}) differ from OSCAR's, which uses discount 0.9, $\tau=0.1$ and a frames-received reward \cite{oscar}. Other controllers have more information (Table~\ref{tab:tour}). A \emph{global} agent sees the network state and reward and sets one CW for all APs. We also tested per-AP agents with a team proportional-fair (PF) reward, and a shared actor with a team $\alpha$-fair reward. The central search (CSA) uses simultaneous-perturbation stochastic approximation (SPSA) \cite{spall} to optimise the network utility, with a floor penalty. Its variables are per-AP $\log_2$ CWs (a common level plus offsets), starting at CW 64. Each update shrinks the offsets by 5\% toward the common level. If utility drops more than 2\% below the best seen, the step is reverted and the step size halved. Idle Sense, DAC and BLADE were adapted from per-station to per-BSS control. Contextual upper confidence bound (UCB) selection is a bandit over CW values conditioned on the active STA count.
+\subsection{Multi-AP DDPG control}
+We extend OSCAR to $N$ APs inside one ns-3 process. Each AP $i$ has its own DDPG agent \cite{ddpg} with an actor $\mu_i$, a critic $Q_i$ and a replay buffer $\mathcal{D}_i$. The agents share nothing: the state of AP $i$ is its own loss proxy $(tx_i-rx_i)/tx_i$ in the last step, as in OSCAR's code, where $tx_i$ counts PHY transmissions in BSS $i$ (control frames included) and $rx_i$ counts delivered packets; and its reward is its own goodput divided by the load its STAs offer, clipped to $[0,1]$. No AP reads another AP's statistics. The action $a_i\in[-1,1]$ maps to a CW exponent, so the CW lies between 16 and 1024. All agents act at the same 10~ms step, and ns3-gym advances the simulation once per step for all APs (Algorithm~\ref{alg:ddpg}). Our DDPG settings (Table~\ref{tab:setup}) follow OSCAR's released code; its paper lists discount 0.9, $\tau=0.1$ and batch 64 \cite{oscar}. Our reward is normalised goodput rather than frames received.
+
+\begin{algorithm}[t]
+\caption{Independent per-AP DDPG CW control}
+\label{alg:ddpg}
+\small
+\begin{algorithmic}[1]
+\Require APs $i=1..N$ with $n_i$ STAs and offered load $\lambda_i$ per STA; step $\Delta=10$~ms; warm-up $W=300$ steps; noise $\sigma=0.1$
+\State For each AP: actor $\mu_i$, critic $Q_i$, replay $\mathcal{D}_i$; $s_i\gets0$
+\For{$t=1,2,\dots$}
+  \For{each AP $i$}
+    \State $a_i\gets$ uniform in $[-1,1]$ if $t<W$, else $\mathrm{clip}(\mu_i(s_i)+\mathcal{N}(0,\sigma^2),-1,1)$
+    \State $\mathrm{CW}_i\gets\lfloor 2^{\,4+3(a_i+1)}\rfloor$ \Comment{16 to 1024}
+  \EndFor
+  \State Write $\mathrm{CW}_i$ to AP $i$ and its STAs; run the simulator for $\Delta$
+  \For{each AP $i$}
+    \State Read PHY transmissions $tx_i$ and delivered packets $rx_i$ of BSS $i$
+    \State $s'_i\gets(tx_i-rx_i)/tx_i$;\; $r_i\gets\min\!\big(1,\, rx_i\,L/(\lambda_i n_i\Delta)\big)$ \Comment{$L$: payload bits}
+    \State Store $(s_i,a_i,r_i,s'_i)$ in $\mathcal{D}_i$
+    \State \textbf{if} $t\ge W$: update $Q_i$ and $\mu_i$ on a batch of 32 from $\mathcal{D}_i$
+    \State $s_i\gets s'_i$
+  \EndFor
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Baselines}
+Each baseline sets the CW of every AP and its STAs through the same interface as the learners. Table~\ref{tab:tour} labels the information each one uses.
+\begin{itemize}
+\item \emph{BEB}: the standard EDCA best-effort backoff of ns-3 with no controller. Every score is measured against it.
+\item \emph{Best per-AP fixed CW}: the best fixed CW for each AP found by the static search, held for the whole run.
+\item \emph{Tuned EDCA}: a tuned CW$_\mathrm{min}$ per AP with BEB doubling kept, a setting standard EDCA allows.
+\item \emph{Global DDPG}: one agent whose state is the network-wide loss proxy and whose reward is the network goodput; it sets one CW for all APs.
+\item \emph{Per-AP DDPG, PF}: Algorithm~\ref{alg:ddpg} with a team proportional-fair (PF) reward computed from the normalised goodput of all APs.
+\item \emph{Shared DDPG}: one actor used by all APs on local features, trained with a team $\alpha$-fair reward and a floor penalty; $\alpha$ is an input.
+\item \emph{Idle Sense} \cite{idlesense}: each AP counts idle slots between transmissions and raises or lowers its CW to keep the mean near a target.
+\item \emph{DAC} \cite{patras}: a proportional-integral controller per BSS that steers the measured collision probability to a target derived from slot and collision durations, once per 100~ms beacon.
+\item \emph{BLADE} \cite{blade}: each AP steers its medium access ratio (transmissions per transmission-or-idle event) to 0.1, using the stable-state rules of \cite{blade} without fast collision recovery.
+\item \emph{KW-style search} \cite{gww,kw}: each AP perturbs the logit of its attempt rate $2/(\mathrm{CW}+1)$ up and down in turn and climbs the PF utility of the BSSs it can hear.
+\item \emph{Contextual UCB}: each AP runs UCB1 over the CWs $2^4..2^{10}$ with normalised goodput as reward, keeping separate statistics for each range of active-STA counts.
+\item \emph{CSA}: a central search over per-AP CWs (Algorithm~\ref{alg:csa}).
+\end{itemize}
+Idle Sense, DAC and BLADE were adapted from per-station to per-BSS control. CSA applies simultaneous-perturbation stochastic approximation (SPSA) \cite{spall} to the network utility. It writes each CW as a common level plus a per-AP offset, which shrinks toward the common level, and it reverts any step after which utility falls below the best seen by more than $0.02\max(1,|U_\mathrm{best}|)$.
+
+\begin{algorithm}[t]
+\caption{Central search (CSA)}
+\label{alg:csa}
+\small
+\begin{algorithmic}[1]
+\Require probe window $\tau$, probe size $\delta$, step $\eta$, shrink $\kappa=0.05$, tolerance $\epsilon=0.02$, floors $f_i$ and weight $\mu$ (optional)
+\State $c\gets0$, $\mathbf{o}\gets\mathbf{0}$; $\mathrm{CW}_i=64\cdot2^{\,c+o_i}$, clipped to $[4,16384]$
+\State $U(\cdot)$: station-weighted $\alpha$-fair utility over one window $\tau$, minus $\mu\sum_i\max(0,1-x_i/f_i)$
+\State Measure $U_\mathrm{best}$ at the start point
+\Loop
+  \State Draw signs $d_0,d_1..d_N\in\{\pm1\}$
+  \State Measure $U^+$ with $c+o_i+\delta(d_0+d_i)$, and $U^-$ with $c+o_i-\delta(d_0+d_i)$
+  \State $g\gets(U^+-U^-)/(2\delta)$
+  \State $\mathbf{v}\gets\mathrm{clip}(\eta g\,\mathbf{d},\pm0.5)$;\; $c\gets c+v_0$;\; $o_i\gets(1-\kappa)(o_i+v_i)$
+  \State Measure $U$ at the new point
+  \If{$U<U_\mathrm{best}-\epsilon\max(1,|U_\mathrm{best}|)$}
+    \State Return to the best point; $\eta\gets\eta/2$
+  \ElsIf{$U>U_\mathrm{best}$}
+    \State $U_\mathrm{best}\gets U$; store the point
+  \EndIf
+\EndLoop
+\end{algorithmic}
+\end{algorithm}
 
 \subsection{Scoring}
 Utility $U$ is the station-weighted $\alpha$-fair sum of per-AP throughput \cite{mo}, with $\alpha\in\{0,1,4\}$. For each cell and $\alpha$, the reference $U_\mathrm{ref}$ is the best floor-feasible point found by a static search (4{,}723 runs over these cells and one more), validated on separate seeds. In S4 it is a two-phase CW schedule in which the outer and middle APs take turns. It is a lower bound on the optimum, so shares can exceed 1. A seed is feasible if every AP keeps at least 0.95 of its mean BEB throughput on the validation seeds. The share is $(U-U_\mathrm{BEB})/(U_\mathrm{ref}-U_\mathrm{BEB})$, with BEB paired per seed, and an infeasible seed scores 0. A feasible controller that does worse than BEB gets a negative share and can rank below an always-infeasible one (0.00), so we report feasibility counts beside the shares. When BEB starves an AP the floor is weak (S4 middle AP: $0.95\times1.31$~Mbps), and BEB itself misses the floor on 1--2 of 10 seeds in S2 and S4.
@@ -77,7 +145,7 @@ Utility $U$ is the station-weighted $\alpha$-fair sum of per-AP throughput \cite
 \section{Results on a Non-Aggregating MAC}
 \label{sec:nonagg}
 \subsection{Independent per-AP agents}
-Table~\ref{tab:scale} splits 60 saturated STAs evenly across $N$ APs (15~s runs, 3 seeds, traffic from $t=0$). Independent agents were never significantly better than BEB. For $N=4$ and $N=10$ they were significantly worse ($p=0.033$ and $p=0.004$, paired $t$-test). The $N=10$ result is not robust: with traffic starting at 1~s, it becomes $-28.3\pm62.3\%$.
+Table~\ref{tab:scale} splits 60 saturated STAs evenly across $N$ APs (15~s runs, 3 seeds, traffic from $t=0$). Independent agents were never significantly better than BEB. For $N=4$ and $N=10$ they were significantly worse ($p=0.033$ and $p=0.004$, paired $t$-test). Fig.~\ref{fig:scale} shows the same data. The $N=10$ result is not robust: with traffic starting at 1~s, it becomes $-28.3\pm62.3\%$.
 
 \begin{table}[t]
 \caption{Total throughput vs.\ BEB, 60 STAs split equally over $N$ APs, 15 s, 3 seeds; paired \% change, mean $\pm$ 95\% CI}
@@ -94,6 +162,13 @@ $N$ & BEB (Mbps) & Global agent & Independent agents \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_scale.pdf}
+\caption{Total throughput change vs.\ BEB on the non-aggregating MAC (data of Table~\ref{tab:scale}); bars: 95\% CI over 3 seeds.}
+\label{fig:scale}
+\end{figure}
 
 \subsection{Tournament across cells}
 Twelve controller families (eleven shown) were compared on S2, S4 and S5a at three values of $\alpha$ (nine cell--$\alpha$ pairs, 60~s runs, 10 seeds not used for any tuning, scored on seconds 30--60). Non-learning controllers were tuned once on seeds 0--3. CSA had one setting per $\alpha$, a small advantage. Each learner is shown at its best of 12 training seeds, selected on seeds 0--2 at $\alpha=1$. (The shared actor takes $\alpha$ as an input; fixing it at 1 gives a score of $-2.07$.) CCOD- and drlCW-style agents were screened only under an earlier, non-comparable protocol.
@@ -135,7 +210,7 @@ No method reaches 0.95 in every pair. Even the best fixed CW stays below 1 in S4
 \label{sec:v5}
 The baseline is now BEB with A-MPDU at STAs and APs, the ADDBA fix and RTS/CTS. On selection seeds we grid-searched a fixed CW per basic service set (BSS), plus, for the downlink cell, an AP-only CW on the AP node. At 20~s we chose the setting with the highest mean $\sum\ln$ of per-AP throughput, with every AP at $\ge$10\% of the mean AP throughput. At 6~s, total throughput (2AP) or a middle-AP floor (Chain) was used. STAs take their CW from the AP's beacon, rounded down to $2^k-1$ (e.g., 511, 31, 511). For 2AP we chose 256 and 256, a tuned symmetric fixed CW consistent with \cite{bianchi} (128 and 512 give totals within 1.2~Mbps). For Chain we chose 512, 32, 512, retuned at 20~s on two seeds (512, 64, 512 at 6~s). For Down we chose 128 in both BSSs plus CW 6 on AP1, whose STAs send no data and read 3. The role-aware Chain and Down settings give distinct CWs to the hidden-node middle AP, which suffers flow-in-the-middle starvation \cite{garetto}, and to the downlink AP, one contender against many STAs \cite{leith}.
 
-Table~\ref{tab:ladder} shows the effect of MAC settings and static CWs (6~s runs, 10 seeds not used for selection). Under saturation, aggregation plus RTS/CTS gives the largest total-throughput gain but leaves the chain middle AP and downlink AP almost unserved. A-MPDU+RTS lifts 2AP BEB 3.2-fold. Static CWs change Down's total by $-0.3\%$ ($+7.7\%$ at 20~s).
+Table~\ref{tab:ladder} and Fig.~\ref{fig:ladder} show the effect of MAC settings and static CWs (6~s runs, 10 seeds not used for selection). Under saturation, aggregation plus RTS/CTS gives the largest total-throughput gain but leaves the chain middle AP and downlink AP almost unserved. A-MPDU+RTS lifts 2AP BEB 3.2-fold. Static CWs change Down's total by $-0.3\%$ ($+7.7\%$ at 20~s).
 
 \begin{table}[t]
 \caption{Saturated cells, 6 s, 10 held-out seeds: total Mbps / worst per-AP mean (Mbps). Static = tuned fixed or role-aware CW on top of A-MPDU+RTS}
@@ -153,7 +228,14 @@ A-MPDU+RTS, static & 98.2 / 32.6 & 150.1 / 16.9 & 94.7 / 42.2 \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:v5} repeats this comparison with 20~s runs on seven more held-out seeds, at saturation and at a lower load (offered 1.6, 3.5 and 2.9~Mbps per STA). At saturation, the tuned fixed CW boosts 2AP total throughput by $19.5\pm2.7\%$. BEB keeps the chain middle AP at $\le0.2$~Mbps on every seed, whereas the role-aware setting gives it 38.0~Mbps, for a 13.9\% loss of total throughput. In Down, the downlink AP rises from 4.3 to 49.2~Mbps and the total by 7.7\%. At the lower load, the chain total rises by 18.7\% as the middle AP goes from 16.7 to 31.7~Mbps with the outer APs unchanged, and 2AP improves by 3.9\%. Down loses 11.6\% of its total there, although its worst AP improves. These rescues cost the other APs. Saturated chain outer APs fall from about 103 to 70~Mbps and Down's AP2 from 99.5 to 62.2~Mbps, and at Down's lower load the proportional-fair utility $\sum\ln$ falls slightly (7.03 to 6.95). In saturated 2AP, the 20-STA BSS captures most of the gain. Paired $t$-tests with Holm correction \cite{holm} over the 12 comparisons all give adjusted $p<0.05$. The largest, saturated 2AP Min AP ($p=0.048$, positive on 5 of 7 seeds), is borderline; the other 11 have the same sign on every seed.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_ladder.pdf}
+\caption{Effect of each MAC setting and of the static CWs in saturated cells (6~s, 10 held-out seeds; data of Table~\ref{tab:ladder}).}
+\label{fig:ladder}
+\end{figure}
+
+Table~\ref{tab:v5} repeats this comparison with 20~s runs on seven more held-out seeds, at saturation and at a lower load (offered 1.6, 3.5 and 2.9~Mbps per STA). At saturation, the tuned fixed CW boosts 2AP total throughput by $19.5\pm2.7\%$. BEB keeps the chain middle AP at $\le0.2$~Mbps on every seed, whereas the role-aware setting gives it 38.0~Mbps, for a 13.9\% loss of total throughput. In Down, the downlink AP rises from 4.3 to 49.2~Mbps and the total by 7.7\%. At the lower load, the chain total rises by 18.7\% as the middle AP goes from 16.7 to 31.7~Mbps with the outer APs unchanged, and 2AP improves by 3.9\%. Down loses 11.6\% of its total there, although its worst AP improves. These rescues cost the other APs (Fig.~\ref{fig:perap}). Saturated chain outer APs fall from about 103 to 70~Mbps and Down's AP2 from 99.5 to 62.2~Mbps, and at Down's lower load the proportional-fair utility $\sum\ln$ falls slightly (7.03 to 6.95). In saturated 2AP, the 20-STA BSS captures most of the gain. Paired $t$-tests with Holm correction \cite{holm} over the 12 comparisons all give adjusted $p<0.05$. The largest, saturated 2AP Min AP ($p=0.048$, positive on 5 of 7 seeds), is borderline; the other 11 have the same sign on every seed.
 
 \begin{table}[t]
 \caption{Static vs.\ BEB on the corrected MAC, 20 s, 7 held-out seeds. Load: offered Mbps per STA. Gain: mean per-seed paired \% change of total; Min AP: mean over seeds of the worst AP; $\Delta$: paired difference; $\pm$ 95\% CI}
@@ -175,6 +257,13 @@ Down & 2.9 & 74.3 & 65.7 & $-11.6\pm0.7$ & 21.2 & 26.9 & $+5.7\pm0.6$ \\
 \end{tabular}
 \end{table}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_perap.pdf}
+\caption{Per-AP throughput under BEB and the static CWs in saturated cells (20~s, 7 held-out seeds; bars: 95\% CI). 2AP: AP1 has 10 STAs, AP2 has 20; Chain AP2 is the hidden-node middle AP; Down AP1 is downlink only.}
+\label{fig:perap}
+\end{figure}
+
 \emph{Exploratory learner screen.} Controllers learnt online on the saturated chain with the corrected MAC, in one 30~s run on one seed (shared actor: four 15~s episodes, last reported; CW 16--1024). BEB achieved 246.4~Mbps in total, 0.0 for the middle AP. 28~s after traffic began, the middle AP received 0.0~Mbps with independent and global DDPG, 0.1 with CSA, 4.9 with CSA and a 10~Mbps middle-AP floor, and about 4 with the shared actor using a fair reward and floor. The static settings 512, 64, 512 and 512, 32, 512 gave it 23.1 and 35.9~Mbps in separate runs with the same seed. Floored CSA moved all CWs to the 1024 limit and the shared actor to about 950; none found a small middle CW with large outer CWs. Independent and global DDPG maximise total goodput and delivered more in total (257.0 and 257.9~Mbps, +4\% and +5\% over BEB on this one seed) than the static settings (221.1 and 204.3), so starving the middle AP is consistent with their reward. No learner ran on Down or had the AP-only CW as an action, and CSA's shrinkage toward equal CWs may matter (untested).
 
 \section{Limitations}
@@ -187,7 +276,13 @@ Down & 2.9 & 74.3 & 65.7 & $-11.6\pm0.7$ & 21.2 & 26.9 & $+5.7\pm0.6$ \\
 \end{itemize}
 
 \section{Conclusion}
-Without aggregation, we found no evidence that independent per-AP DRL agents outperform BEB, and no controller matched the static reference in all cells. Correcting the MAC changed throughput more than any controller did. On the corrected MAC, grid-tuned static settings served APs that BEB starved, at the expense of the other APs. Next steps, all on the corrected MAC: tuned EDCA, learners with asymmetric or AP-only CW actions, more seeds and 4 to 10 APs.
+We studied contention-window control for several APs that share one channel in ns-3.29, using a multi-AP extension of OSCAR (Algorithm~\ref{alg:ddpg}), a tournament of twelve controller families and a scoring protocol that checks every AP against a per-AP floor.
+
+On a MAC without aggregation, independent per-AP DDPG agents were never significantly better than BEB (3 seeds) and were significantly worse at 4 and 10 APs (the latter not robust), while one global agent gained about 30\%. Across three cells and three fairness levels, no controller reached 0.95 of the static reference everywhere; the central search came closest (worst share 0.90) but was not shown non-inferior to the best fixed CW.
+
+The largest effect came from the MAC itself. Aggregation had been off, and turning it on exposed an ADDBA starvation bug in ns-3.29 that we work around with a guarded change. On the corrected MAC, grid-tuned static CWs added $19.5\pm2.7\%$ on two saturated APs and served APs that BEB starves (38.0 instead of $\le0.2$~Mbps for the chain middle AP; 49.2 instead of 4.3~Mbps for the downlink AP), at a cost to the other APs. On the chain, none of the online controllers we screened found such a role-aware setting. These static settings need knowledge of each AP's role, so they are targets for a controller rather than a controller.
+
+Two lessons follow for this line of work: check the MAC baseline before comparing controllers, and score every AP, not only the total. Next we will run tuned EDCA and learners whose actions can set asymmetric or AP-only CWs on the corrected MAC, with more seeds and 4 to 10 APs.
 
 \section*{AI-Use Disclosure}
 An AI assistant (Anthropic Claude, used through Claude Code) helped write and modify simulation and analysis scripts, run and summarise experiments, summarise related literature, and draft and edit all sections of this paper. The authors reviewed all AI-generated content and take responsibility for it. Code and per-seed results will be released on acceptance.
