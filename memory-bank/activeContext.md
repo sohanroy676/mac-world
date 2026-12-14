@@ -251,3 +251,4 @@ Validation notes for later milestones:
 - Report-only: "<=0.2 Mbps" = max 0.166 in docs/figures/v5.5.0/p5B.jsonl; Holm p=0.048 re-derived from p5B.jsonl (script not in repo); "-2.07" and ns-3.36 31.0/26.6 not found in docs.
 
 - 2026-12-13 v8: full style rewrite for a plainer voice after xyz reported 79% on an AI detector; numbers/citations verified identical to v7; 4 pages.
+- 2026-12-14 v9: prose rebuilt from xyz-supplied paraphrase, facts corrected to v8; authors added (M Pranay Reddy, Sohan Roy Talari, Vasavi College of Engineering) with \blindtrue toggle for double-blind; 4 pages both ways.
