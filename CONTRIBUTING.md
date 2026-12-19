@@ -8,6 +8,7 @@ By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Report bugs or ask questions using the [issue templates](../../issues/new/choose).
 - Propose features or experiments (open an issue first for anything large).
 - Improve docs, scripts or analysis.
+- Accessibility problems with docs, figures or outputs: use the accessibility template (see [ACCESSIBILITY.md](ACCESSIBILITY.md)).
 - Security problems: see [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Setup

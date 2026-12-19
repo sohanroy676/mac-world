@@ -1,0 +1,20 @@
+name: Accessibility problem
+description: Docs, figures or outputs that are hard to read or use with assistive technology
+labels: ["accessibility", "documentation"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard to use or read
+      description: Link the file, figure or command.
+    validations:
+      required: true
+  - type: input
+    id: tech
+    attributes:
+      label: Assistive technology or setup (optional)
+      placeholder: Screen reader, zoom level, keyboard only, high contrast
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix (optional)
