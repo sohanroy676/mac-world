@@ -1,0 +1,15 @@
+name: Question or documentation
+description: Ask a usage question or report unclear or wrong docs
+labels: ["documentation", "question"]
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: Question or doc problem
+      description: Link the file or section if it is about docs.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you already tried
