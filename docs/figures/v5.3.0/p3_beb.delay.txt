@@ -1,0 +1,3 @@
+DELAY AP1 n=289354 mean_ms=1038.3 p50_ms=819.4 p99_ms=3910.4
+DELAY AP2 n=0 mean_ms=0 p50_ms=0 p99_ms=0
+DELAY AP3 n=299604 mean_ms=1037.49 p50_ms=853.4 p99_ms=3642.6

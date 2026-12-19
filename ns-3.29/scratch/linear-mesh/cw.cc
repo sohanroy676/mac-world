@@ -22,6 +22,8 @@
 #include <sstream>
 #include <vector>
 #include <map>
+#include <set>
+#include <unordered_map>
 #include "scenario.h"
 
 using namespace std;
@@ -54,9 +56,87 @@ uint32_t CW = 0;
 std::vector<NodeContainer> g_apBss;
 std::vector<uint32_t> g_apCwMin;
 std::vector<uint32_t> g_apCwMax;
+std::vector<uint32_t> g_apOwnCw, g_apAifsn, g_apTxopUs; // v5.2.0 --apOwnCw/--apAifsn/--apTxopUs: AP-node-only BE access parameters (0 = leave)
 std::vector<uint32_t> g_apCwOverride; // --apCws (empty = every AP uses CW)
+bool g_cwMinOnly = false; // --cwMinOnly: agent action sets MinCw only, MaxCw stays 1023 (BEB doubling kept); multi-AP only
+// v4.1.0 measurement modes (docs/design/measurement-modes-v4.1.0.md). Defaults keep every earlier run unchanged.
+uint32_t g_cwLo = 16;     // --cwLo: lower clamp for --apCws and multi-AP agent actions
+uint32_t g_cwHi = 1024;   // --cwHi: upper clamp for --apCws and multi-AP agent actions (15-bit ECWmax gives 32767)
+bool g_cwHold = false;    // --cwHold: with --apCws, rewrite each AP's CW to its BSS every env step, so STAs keep the exact value between beacons
+std::vector<bool> g_schedA;        // --schedA: APs active in phase A (empty = no schedule)
+std::vector<bool> g_schedB;        // --schedB: APs active in phase B (default: the APs not in --schedA)
+uint32_t g_schedPeriodSteps = 0;   // --schedPeriodSteps: schedule period in env steps
+uint32_t g_schedASteps = 0;        // --schedASteps: length of phase A in env steps
+uint32_t g_schedMuteCw = 32767;    // --schedMuteCw: CW of an AP outside its phase
+bool g_cwGateC = false;            // --cwGateC: agent CW actions applied every g_gateCEvery steps, rounded to 2^k-1 (beacon-like update)
+uint32_t g_gateCEvery = 10;        // 10 steps x 10 ms = 100 ms, the nearest step multiple to the 102.4 ms beacon interval
+uint64_t g_execCalls = 0;          // number of multi-AP MyExecuteActions calls so far
+
+// CW of AP `ap` in a static (--apCws) run during env step `call` (0-based; action call k opens step k): its own CW, or the mute CW outside its phase.
+uint32_t staticCwAt(uint32_t ap, uint64_t call)
+{
+    if (g_schedPeriodSteps == 0)
+        return g_apCwOverride.at(ap);
+    const bool phaseA = (call % g_schedPeriodSteps) < g_schedASteps;
+    return (phaseA ? g_schedA.at(ap) : g_schedB.at(ap)) ? g_apCwOverride.at(ap) : g_schedMuteCw;
+}
 bool g_apCwOk = true;                 // cleared by any failing readback
 
+// v3.4.0 opt-in scenario knobs (defaults = old behaviour, no SetLoss call, one load for every AP).
+Ptr<MatrixPropagationLossModel> g_lossModel;                  // set by set_phy
+// --apHidden entry (0-based BSS indices). v4.2.0: optional per-pair loss and one-way (directed) links.
+struct HiddenPair
+{
+    uint32_t a, b;
+    double lossDb;      // loss a->b (and b->a when symmetric)
+    bool symmetric;     // false: only transmissions of BSS a towards BSS b see lossDb, b->a keeps the 50 dB default
+};
+std::vector<HiddenPair> g_hiddenPairs;                        // --apHidden: BSS pairs with a non-default loss (default 200 dB = cannot hear each other)
+double g_hiddenLossDb = 200.0;                                // --hiddenLoss (far below the -96 dBm ED threshold)
+std::vector<char> g_apDir;                                     // v4.2.0 --apDir: per-AP traffic direction 'u' (STA->AP, default), 'd' (AP->STA), 'b' (both); empty = all uplink
+uint32_t g_staAmpdu = 0;      // --staAmpdu: STA BE_MaxAmpduSize (0 = off, the historical value)
+int g_apAmpdu = -1;            // --apAmpdu: AP BE_MaxAmpduSize; -1 = attribute not set (v4.2.0 behaviour, AP A-MPDU effectively OFF), 65535 = on
+bool g_addBaVo = false;         // --addBaVo: v5.0.0 ADDBA responses via AC_VO (guarded ns-3 wifi change, ADR-0011)
+int g_beTxopUs = 0;           // --beTxopUs: BE TXOP limit in us (0 = off)
+std::vector<double> g_apLoadMbps;                             // --apLoads: per-STA offered load per AP (empty = offeredLoad)
+std::map<Mac48Address, uint32_t> g_macBss;                    // device address -> BSS index (hidden-pair diagnostic)
+std::vector<std::vector<uint64_t>> g_heard;                   // g_heard[rxBss][txBss]: frames decoded by rxBss devices sent by txBss devices
+
+
+// v3.3.0 opt-in sensing (defaults = old behaviour: no State trace is connected, no CW is changed by sensing).
+// Idle slots are measured on each AP's OWN radio (PHY "State" trace), so ADR-0002 isolation holds.
+bool g_idleSense = false;   // --idleSense: per-AP AIMD on CW toward --idleTarget mean idle slots (non-RL baseline)
+bool g_residual = false;    // --residual: agent action is a Delta in log2(CW) around the IdleSense CW (needs --idleSense)
+bool g_obsIdle = false;     // --obsIdle: per-AP observation is mean idle slots / 20 (clipped to 1) instead of the loss ratio
+// Heusse et al., SIGCOMM 2005, Fig. 6 (verified from the paper): after maxtrans observed transmission attempts,
+// n = mean idle slots; n < target -> CW = CW / alpha (1/alpha = 1.2), else CW = 2 CW / (2 + eps CW), eps = 0.001.
+double g_idleTarget = 5.68; // --idleTarget (the paper's value for 802.11b; the v3.3.0 report derives the value for this PHY)
+double g_idleEps = 0.001;   // --idleEps
+double g_idleUp = 1.2;      // --idleUp: 1/alpha, multiplicative CW increase when idle < target
+uint32_t g_idleMaxTrans = 5; // --idleMaxTrans: observed transmission attempts per update
+std::vector<uint64_t> g_apSumSlots, g_apNTrans;    // per-AP sums since the last IdleSense update
+std::vector<uint64_t> g_apIdleSlots, g_apIdleGaps; // backoff-idle slots and gaps seen by AP i since the last step
+std::vector<float> g_apIdleMean;                   // mean idle slots per gap in the last step (held when no gap)
+std::vector<double> g_idleCw;                      // IdleSense CW state per AP
+std::vector<float> g_apRetryRate;                  // --extraTraces: Retry-bit share of data frames decoded by the AP last step
+std::vector<uint32_t> g_apActive, g_apTxFailStep;  // --extraTraces: active STAs / failed data attempts last step
+
+// v3.5.0 (M0): opt-in diagnostics/normaliser. All off by default (defaults stay byte-identical).
+double g_rewardNormMbps = 0.0; // --rewardNorm: fixed per-STA reward divisor in Mbps; 0 = per-AP offered load (old behaviour)
+bool g_bladeCounts = false;    // --bladeCounts: append the AP's idle-slot sum and gap count of the step (BLADE's N_idle and N_tx) to each per-AP info record (needs --extraTraces)
+std::vector<uint64_t> g_apBladeIdle, g_apBladeGaps; // snapshots of g_apIdleSlots / g_apIdleGaps taken at the end of each step
+bool g_extraTraces = false;    // --extraTraces: append retry,active,txfail to each per-AP info record
+std::vector<uint64_t> g_apDataRx, g_apRetryRx, g_apTxFail; // data frames addressed to AP i / of those with Retry bit / failed data attempts in BSS i, this step
+// v3.8.0 (M2b, drlCW): --delayWindow W > 0 measures per-packet app-to-sink delay (OnOff Tx time to the AP sink's Rx, matched by Packet uid) and, every W
+// simulated seconds, publishes each AP's mean and 95th percentile (ms) and sample count of the window that just ended in the per-AP info record
+// (after txfail: dmean,dp95,dn). The values are held until the next window ends. Off by default; defaults stay byte-identical.
+double g_delayWindow = 0.0;
+std::unordered_map<uint64_t, int64_t> g_sentAtNs;      // packet uid -> app send time (ns)
+std::vector<std::vector<double>> g_apDelayWin;         // delays (ms) of packets received by AP i in the current window
+std::vector<float> g_apDelayMean, g_apDelayP95;        // last completed window, ms
+std::vector<uint32_t> g_apDelayN;
+std::vector<std::set<Mac48Address>> g_apActiveSta;         // STAs whose data frames AP i decoded this step
+std::vector<Mac48Address> g_apMac;                         // MAC address of AP i
 
 uint32_t history_length = 20;
 deque<float> history;
@@ -173,7 +253,7 @@ std::string MyGetExtraInfo(void)
 
     if (g_apBss.size() > 1)
     {
-        // v0.6.0: per-AP records "cwSet,cwReadbackAp,reward,loss,rxDelta,phyTxDelta", AP order, ';'-separated.
+        // v0.6.0: per-AP records "cwSet,cwReadbackAp,reward,loss,rxDelta,phyTxDelta,idleMean", AP order, ';'-separated.
         myInfo = myInfo + "|";
         for (uint32_t ap = 0; ap < g_apBss.size(); ++ap)
         {
@@ -183,7 +263,14 @@ std::string MyGetExtraInfo(void)
                 match.Get(0)->GetAttribute("MinCw", minV);
             myInfo += (ap ? ";" : "") + to_string(g_apCwMin.at(ap)) + "," + to_string(minV.Get()) + "," +
                       to_string(g_apReward.at(ap)) + "," + to_string(g_apLoss.at(ap)) + "," +
-                      to_string(g_apRxDelta.at(ap)) + "," + to_string(g_apTxDelta.at(ap));
+                      to_string(g_apRxDelta.at(ap)) + "," + to_string(g_apTxDelta.at(ap)) + "," +
+                      to_string(g_apIdleMean.at(ap));
+            if (g_extraTraces)
+                myInfo += "," + to_string(g_apRetryRate.at(ap)) + "," + to_string(g_apActive.at(ap)) + "," + to_string(g_apTxFailStep.at(ap));
+            if (g_delayWindow > 0)
+                myInfo += "," + to_string(g_apDelayMean.at(ap)) + "," + to_string(g_apDelayP95.at(ap)) + "," + to_string(g_apDelayN.at(ap));
+            if (g_bladeCounts)
+                myInfo += "," + to_string(g_apBladeIdle.at(ap)) + "," + to_string(g_apBladeGaps.at(ap));
         }
     }
 
@@ -210,6 +297,12 @@ void setApCw(uint32_t ap, uint32_t cwMin, uint32_t cwMax)
     }
     g_apCwMin.at(ap) = cwMin;
     g_apCwMax.at(ap) = cwMax;
+}
+
+// v4.2.0: number of directions AP `ap` offers its per-STA load in (1 for uplink or downlink, 2 for both).
+uint32_t apDirFlows(uint32_t ap)
+{
+    return (ap < g_apDir.size() && g_apDir[ap] == 'b') ? 2 : 1;
 }
 
 // STAs overwrite their BE CW from their AP's EDCA parameter set, which carries CW as 2^ECW-1
@@ -345,12 +438,37 @@ bool MyExecuteActions(Ptr<OpenGymDataContainer> action)
                 std::cout << "Unsupported agent type!" << endl;
                 exit(0);
             }
-            cw = min(1024u, max(cw, 16u));
-            outfile << "," << cw;
-            if (!dry_run)
-                setApCw(ap, cw, cw);
+            if (g_residual)
+                // v3.3.0: action 3 = the IdleSense CW; +-2 in log2 around it (a in 0..6 -> delta clipped to [-2, 2])
+                cw = (uint32_t)std::lround(g_idleCw.at(ap) * pow(2.0, std::min(2.0f, std::max(-2.0f, a - 3.0f))));
+            cw = min(g_cwHi, max(cw, g_cwLo));
+            // v3.1.0: with --apCws the static CW set in set_phy stays; agent actions must not overwrite it.
+            if (!dry_run && g_apCwOverride.empty())
+            {
+                if (g_cwGateC)
+                {
+                    // v4.1.0 Gate C: the AP advertises CW = 2^ECW-1 once per update period; STAs follow at the next beacon.
+                    // Simplification (fact): the rounded value is written to AP and STAs at the same step, no beacon delay.
+                    if (g_execCalls % g_gateCEvery == 0)
+                    {
+                        const uint32_t r = edcaRoundedCw(cw);
+                        setApCw(ap, r, r);
+                    }
+                }
+                else
+                    setApCw(ap, cw, g_cwMinOnly ? max(cw, 1023u) : cw);
+            }
+            else if (!dry_run && (g_cwHold || g_schedPeriodSteps > 0))
+            {
+                // v4.1.0: static runs only. The schedule switches CW at step boundaries; --cwHold rewrites it every step.
+                const uint32_t want = staticCwAt(ap, g_execCalls);
+                if (g_cwHold || want != g_apCwMin.at(ap))
+                    setApCw(ap, want, want);
+            }
+            outfile << "," << (dry_run ? cw : g_apCwMin.at(ap));
         }
         outfile << endl;
+        ++g_execCalls;
         CW = g_apCwMin.at(0);
         return true;
     }
@@ -516,9 +634,55 @@ void recordHistory()
             g_apLastTx[ap] = g_apPhyTxPkt[ap];
             g_apLoss[ap] = g_apTxDelta[ap] ? (float)((double)g_apTxDelta[ap] - (double)g_apRxDelta[ap]) / g_apTxDelta[ap] : 0.0f;
             double goodputMbit = g_apRxDelta[ap] * (1500 - 20 - 8 - 8) * 8.0 / 1e6;
-            double r = goodputMbit / (g_offeredLoadMbps * g_apStaCounts[ap] * envStepTime);
+            double perStaMbps = g_rewardNormMbps > 0 ? g_rewardNormMbps : (g_apLoadMbps.empty() ? g_offeredLoadMbps : g_apLoadMbps[ap]);
+            double r = goodputMbit / (perStaMbps * g_apStaCounts[ap] * apDirFlows(ap) * envStepTime); // v4.2.0: 'both' offers the load in two directions
+            if (g_extraTraces)
+            {
+                g_apRetryRate[ap] = g_apDataRx[ap] ? (float)g_apRetryRx[ap] / g_apDataRx[ap] : 0.0f;
+                g_apActive[ap] = (uint32_t)g_apActiveSta[ap].size();
+                g_apTxFailStep[ap] = (uint32_t)g_apTxFail[ap];
+                g_apDataRx[ap] = g_apRetryRx[ap] = g_apTxFail[ap] = 0;
+                g_apActiveSta[ap].clear();
+            }
+            if (g_delayWindow > 0 && calls % std::max<uint32_t>(1, (uint32_t)std::lround(g_delayWindow / envStepTime)) == 0) // window = whole env steps
+            {
+                std::vector<double> &w = g_apDelayWin[ap];
+                g_apDelayN[ap] = (uint32_t)w.size();
+                if (!w.empty())
+                {
+                    double sum = 0.0;
+                    for (double d : w)
+                        sum += d;
+                    size_t k = (size_t)std::ceil(0.95 * w.size()) - 1; // nearest-rank 95th percentile
+                    std::nth_element(w.begin(), w.begin() + k, w.end());
+                    g_apDelayMean[ap] = (float)(sum / w.size());
+                    g_apDelayP95[ap] = (float)w[k];
+                }
+                w.clear();
+                if (ap + 1 == g_apBss.size())
+                {
+                    for (auto it = g_sentAtNs.begin(); it != g_sentAtNs.end();) // drop packets that never arrived (queue drops)
+                        it = (Simulator::Now().GetNanoSeconds() - it->second > 5000000000LL) ? g_sentAtNs.erase(it) : std::next(it);
+                }
+            }
             g_apReward[ap] = (float)std::min(1.0, std::max(0.0, r));
-            g_apHistory[ap].push_front(g_apLoss[ap]);
+            if (g_idleSense || g_obsIdle || g_extraTraces)
+            {
+                if (g_apIdleGaps[ap])
+                    g_apIdleMean[ap] = (float)((double)g_apIdleSlots[ap] / g_apIdleGaps[ap]);
+                // The CW state is updated in apPhyState (every maxtrans attempts); it is written to the BSS once per step.
+                if (g_idleSense && !g_residual)
+                {
+                    uint32_t cw = (uint32_t)std::lround(g_idleCw[ap]);
+                    if (cw != g_apCwMin.at(ap))
+                        setApCw(ap, cw, cw);
+                }
+                g_apBladeIdle[ap] = g_apIdleSlots[ap];
+                g_apBladeGaps[ap] = g_apIdleGaps[ap];
+                g_apIdleSlots[ap] = 0;
+                g_apIdleGaps[ap] = 0;
+            }
+            g_apHistory[ap].push_front(g_obsIdle ? std::min(1.0f, g_apIdleMean[ap] / 20.0f) : g_apLoss[ap]);
             if (g_apHistory[ap].size() > history_length)
                 g_apHistory[ap].pop_back();
         }
@@ -541,6 +705,46 @@ void recordHistory()
     }
 }
 
+// v3.6.0: per-AP delay summary (mean/p50/p99, ms) from the flow monitor. In gym runs the trainer's stop request ends the
+// process before the end-of-main summary, so main schedules this at the end of the traffic. Only with --extraTraces.
+void printDelaySummary()
+{
+    std::map<Ipv4Address, uint32_t> apIp;
+    for (uint32_t ap = 0; ap < g_apBss.size(); ++ap)
+        apIp[g_apBss.at(ap).Get(0)->GetObject<Ipv4>()->GetAddress(1, 0).GetLocal()] = ap;
+    std::vector<std::map<uint32_t, uint64_t>> bins(g_apBss.size());
+    std::vector<double> sum(g_apBss.size(), 0.0);
+    Ptr<Ipv4FlowClassifier> cls = DynamicCast<Ipv4FlowClassifier>(flowmon.GetClassifier());
+    std::map<FlowId, FlowMonitor::FlowStats> st = monitor->GetFlowStats();
+    for (const auto &f : st)
+    {
+        auto d = apIp.find(cls->FindFlow(f.first).destinationAddress);
+        if (d == apIp.end())
+            continue;
+        sum[d->second] += f.second.delaySum.GetSeconds();
+        Histogram h = f.second.delayHistogram;
+        for (uint32_t b = 0; b < h.GetNBins(); ++b)
+            bins[d->second][b] += h.GetBinCount(b);
+    }
+    for (uint32_t ap = 0; ap < g_apBss.size(); ++ap)
+    {
+        uint64_t total = 0, acc = 0;
+        for (const auto &b : bins[ap])
+            total += b.second;
+        double p50 = 0, p99 = 0;
+        for (const auto &b : bins[ap])
+        {
+            acc += b.second;
+            if (!p50 && acc >= 0.5 * total)
+                p50 = (b.first + 1) * 0.0002;
+            if (!p99 && acc >= 0.99 * total)
+                p99 = (b.first + 1) * 0.0002;
+        }
+        NS_LOG_UNCOND("DELAY AP" << ap + 1 << " n=" << total << " mean_ms=" << (total ? 1000.0 * sum[ap] / total : 0.0)
+                                 << " p50_ms=" << 1000.0 * p50 << " p99_ms=" << 1000.0 * p99);
+    }
+}
+
 void packetReceived(Ptr<const Packet> packet)
 {
     NS_LOG_DEBUG("Client received a packet of " << packet->GetSize() << " bytes");
@@ -555,6 +759,15 @@ void packetSent(Ptr<const Packet> packet)
 void packetReceivedAp(uint32_t apIndex, Ptr<const Packet> packet)
 {
     g_apRxPkt[apIndex]++;
+    if (g_delayWindow > 0)
+    {
+        auto it = g_sentAtNs.find(packet->GetUid());
+        if (it != g_sentAtNs.end())
+        {
+            g_apDelayWin[apIndex].push_back((Simulator::Now().GetNanoSeconds() - it->second) / 1e6);
+            g_sentAtNs.erase(it);
+        }
+    }
 }
 
 void packetSentPhyAp(uint32_t apIndex, Ptr<const Packet> packet)
@@ -564,7 +777,108 @@ void packetSentPhyAp(uint32_t apIndex, Ptr<const Packet> packet)
 
 void packetSentAppAp(uint32_t apIndex, Ptr<const Packet> packet)
 {
+    if (g_delayWindow > 0)
+        g_sentAtNs[packet->GetUid()] = Simulator::Now().GetNanoSeconds();
     g_apAppTxPkt[apIndex]++;
+}
+
+// v3.3.0: the AP radio logs each IDLE interval when the medium turns busy. A gap longer than a SIFS-sized
+// pause is a backoff gap; its idle slots are (gap - AIFS(BE) = SIFS + 3 slots = 43 us) / 9 us, floored.
+// v4.1.0 --phyDurations (diagnostic, measures Ts and Tc): histogram of AP 1's PHY state durations in whole microseconds.
+// Keys: TX, RX_OK, RX_ERR, CCA_BUSY and IDLE_AFTER_<previous state>. ns-3 logs TX and RX when they start and IDLE /
+// CCA_BUSY when they end, and fires RxOk / RxError at the end of a reception, so the previous state is known at each IDLE.
+bool g_phyDur = false;
+std::map<std::pair<std::string, int64_t>, uint64_t> g_phyDurHist;
+std::string g_phyDurPrev = "START";
+int64_t g_phyDurRxUs = -1; // duration of the reception in progress
+
+void phyDurRxEnd(bool ok)
+{
+    if (g_phyDurRxUs < 0)
+        return;
+    g_phyDurPrev = ok ? "RX_OK" : "RX_ERR";
+    g_phyDurHist[std::make_pair(g_phyDurPrev, g_phyDurRxUs)]++;
+    g_phyDurRxUs = -1;
+}
+
+void phyDurRxOk(Ptr<const Packet> packet, double snr, WifiMode mode, WifiPreamble preamble)
+{
+    phyDurRxEnd(true);
+}
+
+void phyDurRxError(Ptr<const Packet> packet, double snr)
+{
+    phyDurRxEnd(false);
+}
+
+void phyDurState(Time duration, WifiPhyState state)
+{
+    const int64_t us = (duration.GetNanoSeconds() + 500) / 1000;
+    if (state == WifiPhyState::RX)
+    {
+        g_phyDurRxUs = us; // classified as RX_OK / RX_ERR when it ends
+        return;
+    }
+    if (state == WifiPhyState::IDLE)
+    {
+        g_phyDurHist[std::make_pair("IDLE_AFTER_" + g_phyDurPrev, us)]++;
+        return;
+    }
+    g_phyDurPrev = state == WifiPhyState::TX ? "TX" : state == WifiPhyState::CCA_BUSY ? "CCA_BUSY" : "OTHER";
+    g_phyDurHist[std::make_pair(g_phyDurPrev, us)]++;
+}
+
+void phyDurPrint()
+{
+    for (const auto &kv : g_phyDurHist)
+        NS_LOG_UNCOND("PHYDUR " << kv.first.first << " " << kv.first.second << " " << kv.second);
+}
+
+void apPhyState(uint32_t ap, Time start, Time duration, WifiPhyState state)
+{
+    if (g_phyDur && ap == 0)
+        phyDurState(duration, state);
+    if (state != WifiPhyState::IDLE || duration <= MicroSeconds(20))
+        return;
+    int64_t extra = duration.GetNanoSeconds() - 43000;
+    uint64_t slots = extra > 0 ? extra / 9000 : 0;
+    g_apIdleSlots[ap] += slots;
+    g_apIdleGaps[ap]++;
+    if (!g_idleSense)
+        return;
+    g_apSumSlots[ap] += slots;
+    if (++g_apNTrans[ap] >= g_idleMaxTrans)
+    {
+        double n = (double)g_apSumSlots[ap] / g_apNTrans[ap];
+        double &cw = g_idleCw[ap];
+        cw = n < g_idleTarget ? cw * g_idleUp : 2.0 * cw / (2.0 + g_idleEps * cw);
+        cw = std::min(1024.0, std::max(16.0, cw));
+        g_apSumSlots[ap] = 0;
+        g_apNTrans[ap] = 0;
+    }
+}
+
+// --extraTraces: data frames decoded by AP radio `apIndex` and addressed to it (Retry bit, sender).
+void apSnifferRx(uint32_t apIndex, Ptr<const Packet> packet, uint16_t, WifiTxVector, MpduInfo, SignalNoiseDbm)
+{
+    WifiMacHeader hdr;
+    Ptr<Packet> copy = packet->Copy();
+    uint8_t delim[4] = {0, 0, 0, 0};
+    if (copy->GetSize() > 4)
+        copy->CopyData(delim, 4);
+    if (delim[3] == 0x4e)
+        copy->RemoveAtStart(4); // A-MPDU subframe delimiter (4 bytes, signature 0x4e) precedes the MAC header in the sniffer packet
+    if (copy->GetSize() < hdr.GetSerializedSize() || copy->PeekHeader(hdr) == 0 || !hdr.IsData() || hdr.GetAddr1() != g_apMac[apIndex])
+        return;
+    g_apDataRx[apIndex]++;
+    if (hdr.IsRetry())
+        g_apRetryRx[apIndex]++;
+    g_apActiveSta[apIndex].insert(hdr.GetAddr2());
+}
+
+void apTxDataFailed(uint32_t apIndex, Mac48Address)
+{
+    g_apTxFail[apIndex]++;
 }
 
 // Hook the per-AP counters. Sinks live on the AP node, OnOff sources on its STAs, and every
@@ -581,6 +895,26 @@ void connectPerApStats(NodeContainer wifiApNode, std::vector<NodeContainer> apSt
     g_apTxDelta.assign(wifiApNode.GetN(), 0);
     g_apLastRx.assign(wifiApNode.GetN(), 0);
     g_apLastTx.assign(wifiApNode.GetN(), 0);
+    g_apIdleSlots.assign(wifiApNode.GetN(), 0);
+    g_apIdleGaps.assign(wifiApNode.GetN(), 0);
+    g_apBladeIdle.assign(wifiApNode.GetN(), 0);
+    g_apBladeGaps.assign(wifiApNode.GetN(), 0);
+    g_apIdleMean.assign(wifiApNode.GetN(), 0.0f);
+    g_apDataRx.assign(wifiApNode.GetN(), 0);
+    g_apRetryRx.assign(wifiApNode.GetN(), 0);
+    g_apTxFail.assign(wifiApNode.GetN(), 0);
+    g_apActiveSta.assign(wifiApNode.GetN(), std::set<Mac48Address>());
+    g_apMac.assign(wifiApNode.GetN(), Mac48Address());
+    g_apRetryRate.assign(wifiApNode.GetN(), 0.0f);
+    g_apActive.assign(wifiApNode.GetN(), 0);
+    g_apTxFailStep.assign(wifiApNode.GetN(), 0);
+    g_apDelayWin.assign(wifiApNode.GetN(), std::vector<double>());
+    g_apDelayMean.assign(wifiApNode.GetN(), 0.0f);
+    g_apDelayP95.assign(wifiApNode.GetN(), 0.0f);
+    g_apDelayN.assign(wifiApNode.GetN(), 0);
+    g_idleCw.assign(wifiApNode.GetN(), 16.0);
+    g_apSumSlots.assign(wifiApNode.GetN(), 0);
+    g_apNTrans.assign(wifiApNode.GetN(), 0);
 
     for (uint32_t apIndex = 0; apIndex < wifiApNode.GetN(); ++apIndex)
     {
@@ -601,18 +935,115 @@ void connectPerApStats(NodeContainer wifiApNode, std::vector<NodeContainer> apSt
             {
                 Ptr<WifiNetDevice> dev = DynamicCast<WifiNetDevice>(node->GetDevice(d));
                 if (dev)
+                {
                     dev->GetPhy()->TraceConnectWithoutContext("PhyTxBegin", MakeBoundCallback(&packetSentPhyAp, apIndex));
+                    if (g_extraTraces)
+                    {
+                        if (n == 0)
+                        {
+                            g_apMac[apIndex] = Mac48Address::ConvertFrom(dev->GetAddress());
+                            dev->GetPhy()->TraceConnectWithoutContext("MonitorSnifferRx", MakeBoundCallback(&apSnifferRx, apIndex));
+                        }
+                        dev->GetRemoteStationManager()->TraceConnectWithoutContext("MacTxDataFailed", MakeBoundCallback(&apTxDataFailed, apIndex));
+                    }
+                    if (n == 0 && (g_idleSense || g_obsIdle || g_extraTraces || g_phyDur)) // AP radio only: sensing stays local to the AP
+                    {
+                        PointerValue st;
+                        dev->GetPhy()->GetAttribute("State", st);
+                        st.Get<WifiPhyStateHelper>()->TraceConnectWithoutContext("State", MakeBoundCallback(&apPhyState, apIndex));
+                        if (g_phyDur && apIndex == 0)
+                        {
+                            st.Get<WifiPhyStateHelper>()->TraceConnectWithoutContext("RxOk", MakeCallback(&phyDurRxOk));
+                            st.Get<WifiPhyStateHelper>()->TraceConnectWithoutContext("RxError", MakeCallback(&phyDurRxError));
+                        }
+                    }
+                }
             }
-            if (n == 0)
-                continue; // AP node: no OnOff sources
             for (uint32_t appIndex = 0; appIndex < node->GetNApplications(); ++appIndex)
             {
+                if (n > 0)
+                {
+                    // v4.2.0 downlink: the sinks live on the STAs and count towards the STA's own AP
+                    Ptr<UdpServer> staServer = DynamicCast<UdpServer>(node->GetApplication(appIndex));
+                    if (staServer)
+                        staServer->TraceConnectWithoutContext("Rx", MakeBoundCallback(&packetReceivedAp, apIndex));
+                }
                 Ptr<OnOffApplication> source = DynamicCast<OnOffApplication>(node->GetApplication(appIndex));
                 if (source)
                     source->TraceConnectWithoutContext("Tx", MakeBoundCallback(&packetSentAppAp, apIndex));
             }
         }
     }
+}
+
+// v3.4.0 diagnostic (only with --apHidden): successfully decoded frames per (receiving BSS, sending BSS),
+// sender taken from the MAC header addr2 (frames without addr2, e.g. ACK, are not counted).
+void snifferHeard(uint32_t rxBss, Ptr<const Packet> packet, uint16_t, WifiTxVector, MpduInfo, SignalNoiseDbm)
+{
+    WifiMacHeader hdr;
+    Ptr<Packet> copy = packet->Copy();
+    if (copy->GetSize() < hdr.GetSerializedSize() || copy->PeekHeader(hdr) == 0 || (!hdr.IsData() && !hdr.IsMgt()))
+        return;
+    std::map<Mac48Address, uint32_t>::const_iterator it = g_macBss.find(hdr.GetAddr2());
+    if (it != g_macBss.end())
+        g_heard[rxBss][it->second]++;
+}
+
+void connectHeardMatrix(NodeContainer wifiApNode, std::vector<NodeContainer> apStaNodes)
+{
+    uint32_t n = wifiApNode.GetN();
+    g_heard.assign(n, std::vector<uint64_t>(n, 0));
+    for (uint32_t b = 0; b < n; ++b)
+    {
+        NodeContainer bss(wifiApNode.Get(b));
+        bss.Add(apStaNodes.at(b));
+        for (uint32_t i = 0; i < bss.GetN(); ++i)
+            for (uint32_t d = 0; d < bss.Get(i)->GetNDevices(); ++d)
+            {
+                Ptr<WifiNetDevice> dev = DynamicCast<WifiNetDevice>(bss.Get(i)->GetDevice(d));
+                if (!dev)
+                    continue;
+                g_macBss[Mac48Address::ConvertFrom(dev->GetAddress())] = b;
+                dev->GetPhy()->TraceConnectWithoutContext("MonitorSnifferRx", MakeBoundCallback(&snifferHeard, b));
+            }
+    }
+}
+
+// Loss (dB) seen by BSS rx for frames sent by BSS tx: 50 dB default unless an --apHidden entry covers that direction.
+double linkLossDb(uint32_t rx, uint32_t tx)
+{
+    double loss = 50.0;
+    for (const HiddenPair &hp : g_hiddenPairs)
+        if ((hp.a == tx && hp.b == rx) || (hp.symmetric && hp.a == rx && hp.b == tx))
+            loss = hp.lossDb;
+    return loss;
+}
+
+// Loss thresholds of the pass/fail verdict at the default 16.02 dBm TX power: above 112 dB the frame is below the
+// -96 dBm energy-detection threshold (must decode 0); at or below 80 dB it is strong (must decode some). Between
+// them (graded links) the count is reported only, because decoding depends on the MCS.
+const double kDeafLossDb = 112.0;
+const double kStrongLossDb = 80.0;
+
+// PASS when every direction with loss > kDeafLossDb decoded 0 frames and every direction with loss <= kStrongLossDb decoded some.
+bool reportHeardMatrix()
+{
+    bool ok = true;
+    uint32_t n = g_heard.size();
+    for (uint32_t rx = 0; rx < n; ++rx)
+        for (uint32_t tx = 0; tx < n; ++tx)
+        {
+            if (rx == tx)
+                continue;
+            double loss = linkLossDb(rx, tx);
+            const char *kind = loss > kDeafLossDb ? " (hidden)" : (loss > kStrongLossDb ? " (graded)" : "");
+            NS_LOG_UNCOND("Heard: BSS" << rx + 1 << " decoded " << g_heard[rx][tx] << " frames from BSS" << tx + 1 << " loss=" << loss << " dB" << kind);
+            if (loss > kDeafLossDb)
+                ok = ok && g_heard[rx][tx] == 0;
+            else if (loss <= kStrongLossDb)
+                ok = ok && g_heard[rx][tx] > 0;
+        }
+    return ok;
 }
 
 double jainFromValues(const std::vector<double> &values)
@@ -645,15 +1076,16 @@ bool reportPerApStats(NodeContainer wifiApNode, std::vector<uint32_t> apStaCount
 
         uint64_t sinkRx = 0;
         std::vector<double> flowRx;
-        for (uint32_t appIndex = 0; appIndex < wifiApNode.Get(apIndex)->GetNApplications(); ++appIndex)
-        {
-            Ptr<UdpServer> server = DynamicCast<UdpServer>(wifiApNode.Get(apIndex)->GetApplication(appIndex));
-            if (server)
+        for (uint32_t n = 0; n < g_apBss.at(apIndex).GetN(); ++n) // AP node = uplink sinks, STA nodes = downlink sinks (v4.2.0)
+            for (uint32_t appIndex = 0; appIndex < g_apBss.at(apIndex).Get(n)->GetNApplications(); ++appIndex)
             {
-                sinkRx += server->GetReceived();
-                flowRx.push_back(server->GetReceived());
+                Ptr<UdpServer> server = DynamicCast<UdpServer>(g_apBss.at(apIndex).Get(n)->GetApplication(appIndex));
+                if (server)
+                {
+                    sinkRx += server->GetReceived();
+                    flowRx.push_back(server->GetReceived());
+                }
             }
-        }
         bool sinkOk = g_apCountersReset || sinkRx == rx;
         bool apOk = sinkOk && rx <= appTx;
         ok = ok && apOk;
@@ -710,7 +1142,42 @@ std::vector<uint32_t> parseApStaCounts(std::string apStaCounts, int nWifi)
     return counts;
 }
 
-// --apCws: exactly one CW per AP, clamped to the same 16..1024 range MyExecuteActions uses.
+// --apCws: exactly one CW per AP, clamped to the same --cwLo..--cwHi range (default 16..1024) MyExecuteActions uses.
+// --schedA / --schedB: comma-separated 1-based AP indices -> one flag per AP.
+std::vector<bool> parseApList(std::string name, std::string arg, size_t apCount)
+{
+    std::vector<bool> on(apCount, false);
+    std::stringstream ss(arg);
+    std::string token;
+    while (std::getline(ss, token, ','))
+    {
+        int ap = token.empty() ? 0 : std::stoi(token);
+        if (ap < 1 || (size_t)ap > apCount)
+        {
+            std::cout << "Invalid --" << name << ": AP index must be 1.." << apCount << "." << endl;
+            exit(1);
+        }
+        on[ap - 1] = true;
+    }
+    return on;
+}
+
+// v5.2.0: comma list of non-negative integers, one per AP (empty string = none)
+std::vector<uint32_t> parseApList(const std::string &arg, size_t apCount, const char *name)
+{
+    std::vector<uint32_t> v;
+    std::stringstream ss(arg);
+    std::string token;
+    while (std::getline(ss, token, ','))
+        v.push_back(static_cast<uint32_t>(std::stoul(token)));
+    if (!v.empty() && v.size() != apCount)
+    {
+        std::cout << "Invalid --" << name << ": need one value per AP." << endl;
+        exit(1);
+    }
+    return v;
+}
+
 std::vector<uint32_t> parseApCws(std::string apCws, size_t apCount)
 {
     std::vector<uint32_t> cws;
@@ -730,7 +1197,7 @@ std::vector<uint32_t> parseApCws(std::string apCws, size_t apCount)
             std::cout << "Invalid --apCws: CW values must be positive." << endl;
             exit(1);
         }
-        cws.push_back(std::min<uint32_t>(1024, std::max<uint32_t>(16, static_cast<uint32_t>(cw))));
+        cws.push_back(std::min<uint32_t>(g_cwHi, std::max<uint32_t>(g_cwLo, static_cast<uint32_t>(cw))));
     }
 
     if (!cws.empty() && cws.size() != apCount)
@@ -739,6 +1206,148 @@ std::vector<uint32_t> parseApCws(std::string apCws, size_t apCount)
         exit(1);
     }
     return cws;
+}
+
+// --apHidden "1-3,2-4": 1-based BSS pairs that cannot hear each other (v3.4.0).
+// v4.2.0 (ADR-0010): "a-b:dB" sets that symmetric pair's loss; "a>b:dB" sets only the a->b direction (one-way link).
+// Without ":dB" the entry uses --hiddenLoss, so every v3.4.0 command line behaves as before.
+std::vector<HiddenPair> parseApHidden(std::string apHidden, size_t apCount, double defaultLossDb)
+{
+    std::vector<HiddenPair> pairs;
+    std::stringstream ss(apHidden);
+    std::string token;
+
+    while (std::getline(ss, token, ','))
+    {
+        std::string ends = token;
+        double loss = defaultLossDb;
+        size_t colon = token.find(':');
+        if (colon != std::string::npos)
+        {
+            ends = token.substr(0, colon);
+            std::string lossStr = token.substr(colon + 1);
+            size_t used = 0;
+            try
+            {
+                loss = std::stod(lossStr, &used);
+            }
+            catch (...)
+            {
+                used = 0;
+            }
+            if (lossStr.empty() || used != lossStr.size() || loss < 0.0 || loss > 400.0)
+            {
+                std::cout << "Invalid --apHidden: " << token << " has a bad loss; expected a-b:dB with 0 <= dB <= 400." << endl;
+                exit(1);
+            }
+        }
+        size_t dash = ends.find('-');
+        bool symmetric = true;
+        if (dash == std::string::npos)
+        {
+            dash = ends.find('>');
+            symmetric = false;
+        }
+        if (dash == std::string::npos || dash == 0 || dash + 1 >= ends.size())
+        {
+            std::cout << "Invalid --apHidden: expected a-b, a-b:dB or a>b:dB entries, e.g. 1-3." << endl;
+            exit(1);
+        }
+        int a = 0, b = 0;
+        try
+        {
+            a = std::stoi(ends.substr(0, dash));
+            b = std::stoi(ends.substr(dash + 1));
+        }
+        catch (...)
+        {
+            std::cout << "Invalid --apHidden: " << token << " is not two AP numbers." << endl;
+            exit(1);
+        }
+        if (a < 1 || b < 1 || a == b || a > static_cast<int>(apCount) || b > static_cast<int>(apCount))
+        {
+            std::cout << "Invalid --apHidden: " << token << " is not two different APs in 1.." << apCount << "." << endl;
+            exit(1);
+        }
+        HiddenPair hp;
+        hp.a = static_cast<uint32_t>(a - 1);
+        hp.b = static_cast<uint32_t>(b - 1);
+        hp.lossDb = loss;
+        hp.symmetric = symmetric;
+        pairs.push_back(hp);
+    }
+    return pairs;
+}
+
+// --apLoads: exactly one per-STA offered load (Mbps) per AP.
+// --staSchedule=ap:first-last:start:stop/...  (0-based AP and STA indices, STA range inclusive, seconds)
+std::vector<StaWindow> g_staSchedule;
+std::vector<StaWindow> parseStaSchedule(std::string arg, const std::vector<uint32_t> &counts)
+{
+    std::vector<StaWindow> out;
+    std::stringstream ss(arg);
+    std::string tok;
+    while (std::getline(ss, tok, '/'))
+    {
+        unsigned ap, first, last;
+        double start, stop;
+        if (sscanf(tok.c_str(), "%u:%u-%u:%lf:%lf", &ap, &first, &last, &start, &stop) != 5 || ap >= counts.size() || first > last ||
+            last >= counts[ap] || start < 0 || stop <= start)
+        {
+            std::cout << "Invalid --staSchedule entry '" << tok << "' (want ap:first-last:start:stop within the AP's STAs)." << endl;
+            exit(1);
+        }
+        out.push_back({ap, first, last, start, stop});
+    }
+    return out;
+}
+
+std::vector<double> parseApLoads(std::string apLoads, size_t apCount)
+{
+    std::vector<double> loads;
+    std::stringstream ss(apLoads);
+    std::string token;
+
+    while (std::getline(ss, token, ','))
+    {
+        double load = token.empty() ? -1.0 : std::stod(token);
+        if (load <= 0.0)
+        {
+            std::cout << "Invalid --apLoads: loads must be positive numbers." << endl;
+            exit(1);
+        }
+        loads.push_back(load);
+    }
+
+    if (!loads.empty() && loads.size() != apCount)
+    {
+        std::cout << "Invalid --apLoads: got " << loads.size() << " values for " << apCount << " APs." << endl;
+        exit(1);
+    }
+    return loads;
+}
+
+// --apDir: one of u (uplink), d (downlink), b (both) per AP.
+std::vector<char> parseApDir(std::string arg, size_t apCount)
+{
+    std::vector<char> dirs;
+    std::stringstream ss(arg);
+    std::string token;
+    while (std::getline(ss, token, ','))
+    {
+        if (token != "u" && token != "d" && token != "b")
+        {
+            std::cout << "Invalid --apDir entry '" << token << "' (want u, d or b)." << endl;
+            exit(1);
+        }
+        dirs.push_back(token[0]);
+    }
+    if (!dirs.empty() && dirs.size() != apCount)
+    {
+        std::cout << "Invalid --apDir: got " << dirs.size() << " values for " << apCount << " APs." << endl;
+        exit(1);
+    }
+    return dirs;
 }
 
 void logTopology(NodeContainer wifiStaNode, NodeContainer wifiApNode, std::vector<NodeContainer> apStaNodes)
@@ -763,6 +1372,7 @@ void set_phy(std::vector<uint32_t> apStaCounts, int guardInterval, NodeContainer
 {
     Ptr<MatrixPropagationLossModel> lossModel = CreateObject<MatrixPropagationLossModel>();
     lossModel->SetDefaultLoss(50);
+    g_lossModel = lossModel;
 
     uint32_t totalStaCount = 0;
     for (uint32_t count : apStaCounts)
@@ -815,21 +1425,32 @@ void set_nodes(int channelWidth,
                     "Ssid", SsidValue(ssid),
                     "ActiveProbing", BooleanValue(false),
                     "MaxMissedBeacons", UintegerValue(g_staMaxMissedBeacons),
-                    "BE_MaxAmpduSize", UintegerValue(0));
+                    "BE_MaxAmpduSize", UintegerValue(g_staAmpdu));
         staDevice.Add(wifi.Install(phy, mac, staGroup));
 
         NodeContainer apGroup;
         apGroup.Add(wifiApNode.Get(apIndex));
-        mac.SetType("ns3::ApWifiMac",
-                    // Identical beacon times make multiple APs collide on every beacon; jitter only when >1 AP
-                    // so the single-AP baseline stays unchanged.
-                    "EnableBeaconJitter", BooleanValue(apStaCounts.size() > 1),
-                    "Ssid", SsidValue(ssid));
+        // Identical beacon times make multiple APs collide on every beacon; jitter only when >1 AP
+        // so the single-AP baseline stays unchanged.
+        // v5.0.0: the AP attribute is set only when --apAmpdu >= 0. Left unset the AP aggregates nothing (measured:
+        // identical to --apAmpdu=0), so the old default is kept byte for byte; --apAmpdu=65535 turns it on.
+        if (g_apAmpdu >= 0)
+            mac.SetType("ns3::ApWifiMac",
+                        "EnableBeaconJitter", BooleanValue(apStaCounts.size() > 1),
+                        "Ssid", SsidValue(ssid),
+                        "BE_MaxAmpduSize", UintegerValue(g_apAmpdu));
+        else
+            mac.SetType("ns3::ApWifiMac",
+                        "EnableBeaconJitter", BooleanValue(apStaCounts.size() > 1),
+                        "Ssid", SsidValue(ssid));
         apDevice.Add(wifi.Install(phy, mac, apGroup));
     }
 
     // Set channel width
     Config::Set("/NodeList/*/DeviceList/*/$ns3::WifiNetDevice/Phy/ChannelWidth", UintegerValue(channelWidth));
+
+    if (g_beTxopUs > 0)
+        Config::Set("/NodeList/*/DeviceList/*/$ns3::WifiNetDevice/Mac/BE_Txop/TxopLimit", TimeValue(MicroSeconds(g_beTxopUs)));
 
     // mobility.
     MobilityHelper mobility;
@@ -855,6 +1476,19 @@ void set_nodes(int channelWidth,
 
     mobility.Install(wifiApNode);
     mobility.Install(wifiStaNode);
+
+    // v3.4.0: hidden BSS pairs. SetLoss needs the mobility models, so it runs here, after Install.
+    // Default (no --apHidden): no SetLoss call, every pair keeps the 50 dB default.
+    for (const HiddenPair &hp : g_hiddenPairs)
+    {
+        NodeContainer bssA(wifiApNode.Get(hp.a));
+        bssA.Add(apStaNodes.at(hp.a));
+        NodeContainer bssB(wifiApNode.Get(hp.b));
+        bssB.Add(apStaNodes.at(hp.b));
+        for (uint32_t i = 0; i < bssA.GetN(); ++i)
+            for (uint32_t j = 0; j < bssB.GetN(); ++j)
+                g_lossModel->SetLoss(bssA.Get(i)->GetObject<MobilityModel>(), bssB.Get(j)->GetObject<MobilityModel>(), hp.lossDb, hp.symmetric);
+    }
     /* Internet stack*/
     InternetStackHelper stack;
     stack.Install(wifiApNode);
@@ -887,17 +1521,35 @@ void set_nodes(int channelWidth,
     {
         if (dry_run)
             setApCw(apIndex, 16, 1024);
+        else if (!g_apCwOverride.empty() && g_cwMinOnly)
+            setApCw(apIndex, g_apCwOverride.at(apIndex), std::max(g_apCwOverride.at(apIndex), 1023u)); // v4.1.0: static CWmin, BEB doubling kept
         else if (!g_apCwOverride.empty())
-            setApCw(apIndex, g_apCwOverride.at(apIndex), g_apCwOverride.at(apIndex));
+            setApCw(apIndex, staticCwAt(apIndex, 0), staticCwAt(apIndex, 0));
         else if (CW == 0 && g_apBss.size() > 1)
             setApCw(apIndex, 16, 1024); // v2.0.0: CW 0/0 (no backoff) starves most STAs during warm-up; start like BEB until the first action
         else
             setApCw(apIndex, CW, CW);
     }
+    // v5.2.0 (ADR-0011): AP-node-only BE access parameters, after the BSS-wide CW. Default: nothing changes.
+    for (uint32_t apIndex = 0; apIndex < g_apBss.size(); ++apIndex)
+    {
+        std::string path = beTxopPath(g_apBss.at(apIndex).Get(0)->GetId());
+        if (!g_apOwnCw.empty() && g_apOwnCw.at(apIndex) > 0)
+        {
+            Config::Set(path + "/MinCw", UintegerValue(g_apOwnCw.at(apIndex)));
+            Config::Set(path + "/MaxCw", UintegerValue(g_apOwnCw.at(apIndex)));
+        }
+        if (!g_apAifsn.empty() && g_apAifsn.at(apIndex) > 0)
+            Config::Set(path + "/Aifsn", UintegerValue(g_apAifsn.at(apIndex)));
+        if (!g_apTxopUs.empty() && g_apTxopUs.at(apIndex) > 0)
+            Config::Set(path + "/TxopLimit", TimeValue(MicroSeconds(g_apTxopUs.at(apIndex))));
+    }
 }
 
 void set_sim(bool tracing, bool dry_run, bool disableGym, int warmup, uint32_t openGymPort, YansWifiPhyHelper phy, NetDeviceContainer apDevice, int end_delay, Ptr<FlowMonitor> &monitor, FlowMonitorHelper &flowmon)
 {
+    if (g_extraTraces)
+        flowmon.SetMonitorAttribute("DelayBinWidth", DoubleValue(0.0002)); // 0.2 ms bins for the per-AP delay percentiles
     monitor = flowmon.InstallAll();
     monitor->SetAttribute("StartTime", TimeValue(Seconds(warmup)));
 
@@ -941,6 +1593,8 @@ void set_sim(bool tracing, bool dry_run, bool disableGym, int warmup, uint32_t o
 
     NS_LOG_UNCOND("Simulation started");
     Simulator::Run();
+    if (g_phyDur)
+        phyDurPrint();
 }
 
 // STA node id -> BSSID of the AP it last associated with, and per-STA DeAssoc counts.
@@ -1030,6 +1684,7 @@ int main(int argc, char *argv[])
     int nWifi = 5;
     bool tracing = false;
     bool useRts = false;
+    string staScheduleArg;
     int mcs = 11;
     int channelWidth = 20;
     int guardInterval = 800;
@@ -1039,6 +1694,12 @@ int main(int argc, char *argv[])
     string scenario = "basic";
     string apStaCountsArg = "";
     string apCwsArg = "";
+    string apOwnCwArg = "", apAifsnArg = "", apTxopArg = "";
+    string schedAArg = "";
+    string schedBArg = "";
+    string apHiddenArg = "";
+    string apLoadsArg = "";
+    string apDirArg = "";
     dry_run = false;
 
     int rng = 1;
@@ -1066,17 +1727,92 @@ int main(int argc, char *argv[])
     cmd.AddValue("dryRun", "Execute scenario with BEB and no agent interaction", dry_run);
     cmd.AddValue("disableGym", "Run ns-3 without OpenGym/ZMQ interaction", disable_gym);
     cmd.AddValue("apStaCounts", "Comma-separated station counts per AP, e.g. 20,40. Default: empty = single AP with nWifi stations", apStaCountsArg);
+    cmd.AddValue("cwMinOnly", "Multi-AP agent actions set MinCw only; MaxCw stays 1023 so BEB doubling is kept. Default: false (MinCw = MaxCw = action)", g_cwMinOnly);
+    cmd.AddValue("apHidden", "Comma-separated 1-based AP pairs whose BSSs cannot hear each other, e.g. 1-3 (3-AP chain). v4.2.0: a-b:dB sets that pair's loss (graded), a>b:dB sets only the a->b direction (one-way). Default: empty = one collision domain", apHiddenArg);
+    cmd.AddValue("hiddenLoss", "Path loss in dB between hidden BSS pairs. Default: 200", g_hiddenLossDb);
+    cmd.AddValue("apLoads", "Comma-separated per-STA offered load in Mbps per AP, e.g. 150,150,5 (one per AP). Default: empty = offeredLoad for every AP", apLoadsArg);
+    cmd.AddValue("apDir", "v4.2.0: comma-separated traffic direction per AP: u = uplink STA->AP (default), d = downlink AP->STA, b = both (the per-STA load in each direction), e.g. u,d,b. Default: empty = every AP uplink", apDirArg);
+    cmd.AddValue("idleSense", "v3.3.0: per-AP IdleSense AIMD on CW from the AP's own idle-slot count (multi-AP; use with dryRun=true for the non-RL baseline). Default: false", g_idleSense);
+    cmd.AddValue("idleTarget", "IdleSense target mean idle slots per backoff gap. Default: 5.68", g_idleTarget);
+    cmd.AddValue("idleEps", "IdleSense eps in CW = 2 CW / (2 + eps CW) (applied when idle >= target). Default: 0.001", g_idleEps);
+    cmd.AddValue("idleUp", "IdleSense multiplicative CW increase 1/alpha (applied when idle < target). Default: 1.2", g_idleUp);
+    cmd.AddValue("idleMaxTrans", "IdleSense observed transmission attempts per CW update. Default: 5", g_idleMaxTrans);
+    cmd.AddValue("residual", "v3.3.0: agent action is a Delta log2(CW) in [-2, 2] around the IdleSense CW (needs --idleSense and an agent). Default: false", g_residual);
+    cmd.AddValue("staSchedule", "v3.5.0: per-STA on/off windows ap:first-last:start:stop[/...] (0-based, simulated seconds; outside the window those STAs are silent). Default: empty = always on", staScheduleArg);
+    cmd.AddValue("useRts", "v3.5.0: enable RTS/CTS for every frame (RtsCtsThreshold=0). Default: false", useRts);
+    cmd.AddValue("rewardNorm", "v3.5.0: fixed per-STA reward divisor in Mbps (multi-AP). Default: 0 = per-AP offered load", g_rewardNormMbps);
+    cmd.AddValue("extraTraces", "v3.5.0: append retry rate, active STAs and failed data attempts to each per-AP info record. Default: false", g_extraTraces);
+    cmd.AddValue("bladeCounts", "v3.8.0: append the AP's per-step idle-slot sum and backoff-gap count (BLADE N_idle, N_tx) to each per-AP info record, after all other fields (needs --extraTraces). Default: false", g_bladeCounts);
+    cmd.AddValue("delayWindow", "v3.8.0: per-AP delay mean / p95 (ms) over windows of this many simulated seconds, appended to each per-AP info record after txfail (needs --extraTraces). Default: 0 = off", g_delayWindow);
+    cmd.AddValue("obsIdle", "v3.3.0: per-AP observation = mean idle slots / 20 (clipped to 1) instead of the loss ratio. Default: false", g_obsIdle);
     cmd.AddValue("apCws", "Comma-separated fixed CW per AP, e.g. 32,256 (one per AP, clamped 16..1024). Ignored when dryRun=true. Default: empty = every AP uses CW", apCwsArg);
+    cmd.AddValue("cwLo", "v4.1.0: lower CW clamp for --apCws and multi-AP agent actions. Default: 16", g_cwLo);
+    cmd.AddValue("cwHi", "v4.1.0: upper CW clamp for --apCws and multi-AP agent actions (at most 32767). Default: 1024", g_cwHi);
+    cmd.AddValue("cwHold", "v4.1.0: with --apCws, rewrite each AP's CW to its BSS every env step so STAs keep the exact value (needs Gym stepping). Default: false", g_cwHold);
+    cmd.AddValue("cwGateC", "v4.1.0 Gate C: apply multi-AP agent CW actions only every --gateCEvery steps and rounded down to 2^k-1. Default: false", g_cwGateC);
+    cmd.AddValue("gateCEvery", "v4.1.0: update period in env steps for --cwGateC. Default: 10", g_gateCEvery);
+    cmd.AddValue("schedA", "v4.1.0: two-phase CW schedule for --apCws runs: 1-based APs that use their CW in phase A; the others use --schedMuteCw. Default: empty = no schedule", schedAArg);
+    cmd.AddValue("schedB", "v4.1.0: 1-based APs that use their CW in phase B. Default: empty = the APs not in --schedA", schedBArg);
+    cmd.AddValue("schedPeriodSteps", "v4.1.0: schedule period in env steps", g_schedPeriodSteps);
+    cmd.AddValue("schedASteps", "v4.1.0: length of phase A in env steps (phase A starts each period)", g_schedASteps);
+    cmd.AddValue("schedMuteCw", "v4.1.0: CW of an AP outside its phase. Default: 32767", g_schedMuteCw);
+    cmd.AddValue("phyDurations", "v4.1.0 diagnostic: print a histogram of AP 1's PHY state durations (PHYDUR lines) at the end. Default: false", g_phyDur);
     cmd.AddValue("seed", "Random seed", simSeed);
     cmd.AddValue("trafficStart", "Diagnostic: time (s) at which the data sources start. Default: 0", g_trafficStartTime);
     cmd.AddValue("staMaxMissedBeacons", "Diagnostic: StaWifiMac MaxMissedBeacons. Default: 10 (ns-3 default)", g_staMaxMissedBeacons);
     cmd.AddValue("cwReadbackEvery", "Log STA CW readback every N seconds (diagnostic). Default: 0 = off", g_cwReadbackEvery);
+    cmd.AddValue("staAmpdu", "STA A-MPDU max bytes (0 = off). Default: 0", g_staAmpdu);
+    cmd.AddValue("apAmpdu", "AP A-MPDU max bytes (0 = off, 65535 = on). Default: -1 = not set, which behaves like 0 (v4.2.0)", g_apAmpdu);
+    cmd.AddValue("addBaVo", "v5.0.0 (ADR-0011): send ADDBA responses through AC_VO so a saturated BE queue cannot starve them. Default: false", g_addBaVo);
+    cmd.AddValue("apOwnCw", "v5.2.0: comma list, BE CW (min=max) of the AP node only (STAs keep the BSS CW); 0 = leave. Default: none", apOwnCwArg);
+    cmd.AddValue("apAifsn", "v5.2.0: comma list, BE AIFSN of the AP node only; 0 = leave. Default: none", apAifsnArg);
+    cmd.AddValue("apTxopUs", "v5.2.0: comma list, BE TXOP limit (us) of the AP node only; 0 = leave. Default: none", apTxopArg);
+    cmd.AddValue("beTxopUs", "BE TXOP limit in us (0 = off). Default: 0", g_beTxopUs);
     cmd.AddValue("offeredLoad", "Per-STA offered load in Mbps. Default: 150", offeredLoad);
 
     cmd.Parse(argc, argv);
 
     std::vector<uint32_t> apStaCounts = parseApStaCounts(apStaCountsArg, nWifi);
+    if (g_cwLo < 1 || g_cwLo > g_cwHi || g_cwHi > 32767)
+    {
+        std::cout << "Invalid --cwLo/--cwHi: need 1 <= cwLo <= cwHi <= 32767." << endl;
+        exit(1);
+    }
     g_apCwOverride = parseApCws(apCwsArg, apStaCounts.size());
+    g_apOwnCw = parseApList(apOwnCwArg, apStaCounts.size(), "apOwnCw");
+    g_apAifsn = parseApList(apAifsnArg, apStaCounts.size(), "apAifsn");
+    g_apTxopUs = parseApList(apTxopArg, apStaCounts.size(), "apTxopUs");
+    if (!schedAArg.empty())
+    {
+        g_schedA = parseApList("schedA", schedAArg, apStaCounts.size());
+        g_schedB = parseApList("schedB", schedBArg, apStaCounts.size());
+        if (schedBArg.empty())
+            for (size_t i = 0; i < g_schedA.size(); ++i)
+                g_schedB[i] = !g_schedA[i];
+        if (g_schedPeriodSteps < 2 || g_schedASteps < 1 || g_schedASteps >= g_schedPeriodSteps || g_schedMuteCw < 1 || g_schedMuteCw > 32767)
+        {
+            std::cout << "Invalid schedule: need 1 <= schedASteps < schedPeriodSteps and 1 <= schedMuteCw <= 32767." << endl;
+            exit(1);
+        }
+    }
+    else
+        g_schedPeriodSteps = 0;
+    if ((g_cwHold || g_schedPeriodSteps > 0) && (g_apCwOverride.empty() || dry_run || disable_gym || g_cwMinOnly))
+    {
+        std::cout << "--cwHold and the --sched* options need --apCws and Gym stepping, without --dryRun or --cwMinOnly." << endl;
+        exit(1);
+    }
+    if (g_cwMinOnly && !g_apCwOverride.empty())
+        for (uint32_t cw : g_apCwOverride)
+            if (cw > 1023 || edcaRoundedCw(cw) != cw)
+            {
+                std::cout << "--apCws with --cwMinOnly: every CW must be 2^k - 1 and at most 1023 (STAs take CWmin from beacons)." << endl;
+                exit(1);
+            }
+    g_hiddenPairs = parseApHidden(apHiddenArg, apStaCounts.size(), g_hiddenLossDb);
+    g_apLoadMbps = parseApLoads(apLoadsArg, apStaCounts.size());
+    g_apDir = parseApDir(apDirArg, apStaCounts.size());
+    g_staSchedule = parseStaSchedule(staScheduleArg, apStaCounts);
     nWifi = 0;
     for (uint32_t count : apStaCounts)
     {
@@ -1087,6 +1823,25 @@ int main(int argc, char *argv[])
     NS_LOG_UNCOND("--nWifi: " << nWifi);
     NS_LOG_UNCOND("--apStaCounts: " << (apStaCountsArg.empty() ? "(single AP, nWifi stations)" : apStaCountsArg));
     NS_LOG_UNCOND("--apCws: " << (apCwsArg.empty() ? "(none, every AP uses CW)" : apCwsArg) << (dry_run && !apCwsArg.empty() ? " (ignored: dryRun)" : ""));
+    NS_LOG_UNCOND("--cwMinOnly: " << g_cwMinOnly);
+    if (g_cwLo != 16 || g_cwHi != 1024 || g_cwHold || g_schedPeriodSteps > 0)
+        NS_LOG_UNCOND("--cwLo/--cwHi: " << g_cwLo << "/" << g_cwHi << " cwHold=" << g_cwHold << " schedule: A=" << (schedAArg.empty() ? "(none)" : schedAArg) << " B=" << (schedBArg.empty() ? "(rest)" : schedBArg)
+                                        << " period=" << g_schedPeriodSteps << " steps, A=" << g_schedASteps << " steps, mute CW " << g_schedMuteCw);
+    if ((g_idleSense || g_residual || g_obsIdle) && apStaCounts.size() < 2)
+    {
+        std::cout << "--idleSense/--residual/--obsIdle need --apStaCounts with at least 2 APs." << endl;
+        exit(1);
+    }
+    if (g_residual && (!g_idleSense || dry_run || !g_apCwOverride.empty() || g_cwMinOnly))
+    {
+        std::cout << "--residual needs --idleSense, an agent (no dryRun), no --apCws and no --cwMinOnly." << endl;
+        exit(1);
+    }
+    if (g_idleSense)
+        NS_LOG_UNCOND("--idleSense: target " << g_idleTarget << ", eps " << g_idleEps << ", up " << g_idleUp << ", maxtrans " << g_idleMaxTrans << ", residual " << g_residual);
+    NS_LOG_UNCOND("--apHidden: " << (apHiddenArg.empty() ? "(none, one collision domain)" : apHiddenArg) << " hiddenLoss=" << g_hiddenLossDb);
+    NS_LOG_UNCOND("--apDir: " << (apDirArg.empty() ? "(none, every AP uplink)" : apDirArg));
+    NS_LOG_UNCOND("--apLoads: " << (apLoadsArg.empty() ? "(none, every AP uses offeredLoad)" : apLoadsArg));
     NS_LOG_UNCOND("--simulationTime: " << simulationTime);
     NS_LOG_UNCOND("--openGymPort: " << openGymPort);
     NS_LOG_UNCOND("--envStepTime: " << envStepTime);
@@ -1105,6 +1860,11 @@ int main(int argc, char *argv[])
     if (useRts)
     {
         Config::SetDefault("ns3::WifiRemoteStationManager::RtsCtsThreshold", StringValue("0"));
+    }
+
+    if (g_addBaVo)
+    {
+        Config::SetDefault("ns3::RegularWifiMac::AddBaResponseOnVo", BooleanValue(true));
     }
 
     // v1.1.0: seed/run must be set BEFORE any node, channel or MAC object exists. Random variable streams
@@ -1152,6 +1912,8 @@ int main(int argc, char *argv[])
     g_apStaCounts = apStaCounts;
     g_offeredLoadMbps = std::stod(offeredLoad);
     connectPerApStats(wifiApNode, apStaNodes);
+    if (!g_hiddenPairs.empty())
+        connectHeardMatrix(wifiApNode, apStaNodes);
     if (apStaCounts.size() > 1)
         for (uint32_t ap = 0; ap < apStaCounts.size(); ++ap)
             NS_LOG_UNCOND("Gym map: AP" << ap + 1 << " nodeId=" << wifiApNode.Get(ap)->GetId() << " stas=" << apStaCounts[ap]
@@ -1166,6 +1928,8 @@ int main(int argc, char *argv[])
     if (g_cwReadbackEvery > 0)
         Simulator::Schedule(Seconds(warmup + g_cwReadbackEvery), &periodicCwReadback);
 
+    if (g_extraTraces && !disable_gym)
+        Simulator::Schedule(Seconds((non_zero_start ? end_delay : 1.0) + simulationTime - 1.5 * envStepTime), &printDelaySummary); // state reads run from that start for simTime; the last one is a step before the end
     set_sim(tracing, dry_run, disable_gym, warmup, openGymPort, phy, apDevice, end_delay, monitor, flowmon);
 
     double flowThr;
@@ -1190,6 +1954,8 @@ int main(int argc, char *argv[])
     std::vector<uint64_t> apRxPackets(wifiApNode.GetN(), 0);
     std::vector<double> apThroughput(wifiApNode.GetN(), 0.0);
     uint32_t crossApFlows = 0;
+    std::vector<std::map<uint32_t, uint64_t>> apDelayBins(wifiApNode.GetN()); // --extraTraces: merged delay histogram per AP
+    std::vector<double> apDelaySum(wifiApNode.GetN(), 0.0);
 
     Ptr<Ipv4FlowClassifier> classifier = DynamicCast<Ipv4FlowClassifier>(flowmon.GetClassifier());
     std::map<FlowId, FlowMonitor::FlowStats> stats = monitor->GetFlowStats();
@@ -1205,7 +1971,17 @@ int main(int argc, char *argv[])
 
         std::map<Ipv4Address, uint32_t>::const_iterator dstAp = apIpToIndex.find(t.destinationAddress);
         std::map<Ipv4Address, uint32_t>::const_iterator srcAp = staIpToAp.find(t.sourceAddress);
-        if (dstAp == apIpToIndex.end() || srcAp == staIpToAp.end() || dstAp->second != srcAp->second)
+        if (dstAp == apIpToIndex.end() || srcAp == staIpToAp.end()) // v4.2.0: a downlink flow runs AP -> STA of the same BSS
+        {
+            dstAp = staIpToAp.find(t.destinationAddress);
+            srcAp = apIpToIndex.find(t.sourceAddress);
+            if (dstAp == staIpToAp.end() || srcAp == apIpToIndex.end())
+            {
+                ++crossApFlows;
+                continue;
+            }
+        }
+        if (dstAp->second != srcAp->second)
         {
             ++crossApFlows;
             continue;
@@ -1213,20 +1989,49 @@ int main(int argc, char *argv[])
         apFlowCount[dstAp->second]++;
         apRxPackets[dstAp->second] += i->second.rxPackets;
         apThroughput[dstAp->second] += flowThr;
+        if (g_extraTraces)
+        {
+            apDelaySum[dstAp->second] += i->second.delaySum.GetSeconds();
+            Histogram h = i->second.delayHistogram; // copy: the accessors are non-const
+            for (uint32_t b = 0; b < h.GetNBins(); ++b)
+                apDelayBins[dstAp->second][b] += h.GetBinCount(b);
+        }
     }
     myfile.close();
+    if (g_extraTraces)
+    {
+        for (uint32_t ap = 0; ap < wifiApNode.GetN(); ++ap)
+        {
+            uint64_t total = 0;
+            for (const auto &b : apDelayBins[ap])
+                total += b.second;
+            double p50 = 0, p99 = 0;
+            uint64_t acc = 0;
+            for (const auto &b : apDelayBins[ap]) // bin upper edge = (index + 1) * width
+            {
+                acc += b.second;
+                if (!p50 && acc >= 0.5 * total)
+                    p50 = (b.first + 1) * 0.0002;
+                if (!p99 && acc >= 0.99 * total)
+                    p99 = (b.first + 1) * 0.0002;
+            }
+            NS_LOG_UNCOND("DELAY AP" << ap + 1 << " n=" << total << " mean_ms=" << (total ? 1000.0 * apDelaySum[ap] / total : 0.0)
+                                     << " p50_ms=" << 1000.0 * p50 << " p99_ms=" << 1000.0 * p99);
+        }
+    }
 
     NS_LOG_UNCOND("Per-AP sink check (flow-monitor, v0.3.0 validation only):");
     for (uint32_t apIndex = 0; apIndex < wifiApNode.GetN(); ++apIndex)
     {
         // UdpServer counts every packet its sink received over the whole run (FlowMonitor only counts after warmup).
         uint64_t sinkReceived = 0;
-        for (uint32_t appIndex = 0; appIndex < wifiApNode.Get(apIndex)->GetNApplications(); ++appIndex)
-        {
-            Ptr<UdpServer> server = DynamicCast<UdpServer>(wifiApNode.Get(apIndex)->GetApplication(appIndex));
-            if (server)
-                sinkReceived += server->GetReceived();
-        }
+        for (uint32_t n = 0; n < g_apBss.at(apIndex).GetN(); ++n)
+            for (uint32_t appIndex = 0; appIndex < g_apBss.at(apIndex).Get(n)->GetNApplications(); ++appIndex)
+            {
+                Ptr<UdpServer> server = DynamicCast<UdpServer>(g_apBss.at(apIndex).Get(n)->GetApplication(appIndex));
+                if (server)
+                    sinkReceived += server->GetReceived();
+            }
         NS_LOG_UNCOND("AP" << apIndex + 1 << " sinks=" << apStaCounts.at(apIndex) << " sinkReceivedPackets=" << sinkReceived
                            << " | flowmon flows=" << apFlowCount[apIndex] << " rxPackets=" << apRxPackets[apIndex]
                            << " throughput=" << apThroughput[apIndex] << " Mbps");
@@ -1237,6 +2042,11 @@ int main(int argc, char *argv[])
     reportPerApStats(wifiApNode, apStaCounts, Simulator::Now().GetSeconds());
     checkApCw("end");
     NS_LOG_UNCOND("Per-AP CW check: " << (g_apCwOk ? "PASS" : "FAIL"));
+    if (!g_hiddenPairs.empty())
+    {
+        bool heardOk = reportHeardMatrix();
+        NS_LOG_UNCOND("Hidden-pair check: " << (heardOk ? "PASS" : "FAIL"));
+    }
 
     Simulator::Destroy();
     NS_LOG_UNCOND("Packets registered by handler: " << g_rxPktNum << " Packets" << endl);

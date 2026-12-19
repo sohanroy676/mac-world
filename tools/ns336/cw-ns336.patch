@@ -1,0 +1,71 @@
+--- ns-3.29/scratch/linear-mesh/cw.cc	2026-12-08 13:07:16.577938507 +0000
++++ /tmp/ns336/ns-3-dev-ns-3.36/scratch/linear-mesh/cw.cc	2026-12-08 13:15:53.666518112 +0000
+@@ -750,7 +750,7 @@
+     g_rxPktNum++;
+ }
+ 
+-void packetSent(Ptr<const Packet> packet)
++void packetSent(Ptr<const Packet> packet, double)
+ {
+     g_txPktNum++;
+ }
+@@ -769,7 +769,7 @@
+     }
+ }
+ 
+-void packetSentPhyAp(uint32_t apIndex, Ptr<const Packet> packet)
++void packetSentPhyAp(uint32_t apIndex, Ptr<const Packet> packet, double)
+ {
+     g_apPhyTxPkt[apIndex]++;
+ }
+@@ -858,7 +858,7 @@
+ }
+ 
+ // --extraTraces: data frames decoded by AP radio `apIndex` and addressed to it (Retry bit, sender).
+-void apSnifferRx(uint32_t apIndex, Ptr<const Packet> packet, uint16_t, WifiTxVector, MpduInfo, SignalNoiseDbm)
++void apSnifferRx(uint32_t apIndex, Ptr<const Packet> packet, uint16_t, WifiTxVector, MpduInfo, SignalNoiseDbm, uint16_t)
+ {
+     WifiMacHeader hdr;
+     Ptr<Packet> copy = packet->Copy();
+@@ -977,7 +977,7 @@
+ 
+ // v3.4.0 diagnostic (only with --apHidden): successfully decoded frames per (receiving BSS, sending BSS),
+ // sender taken from the MAC header addr2 (frames without addr2, e.g. ACK, are not counted).
+-void snifferHeard(uint32_t rxBss, Ptr<const Packet> packet, uint16_t, WifiTxVector, MpduInfo, SignalNoiseDbm)
++void snifferHeard(uint32_t rxBss, Ptr<const Packet> packet, uint16_t, WifiTxVector, MpduInfo, SignalNoiseDbm, uint16_t)
+ {
+     WifiMacHeader hdr;
+     Ptr<Packet> copy = packet->Copy();
+@@ -1371,11 +1371,11 @@
+     chan->SetPropagationLossModel(lossModel);
+     chan->SetPropagationDelayModel(CreateObject<ConstantSpeedPropagationDelayModel>());
+ 
+-    phy = YansWifiPhyHelper::Default();
++    phy = YansWifiPhyHelper();
+     phy.SetChannel(chan);
+ 
+     // Set guard interval
+-    phy.Set("GuardInterval", TimeValue(NanoSeconds(guardInterval)));
++    // ns-3.36: GuardInterval moved to HeConfiguration (set after install)
+ }
+ 
+ void set_nodes(int channelWidth,
+@@ -1430,7 +1430,8 @@
+     }
+ 
+     // Set channel width
+-    Config::Set("/NodeList/*/DeviceList/*/$ns3::WifiNetDevice/Phy/ChannelWidth", UintegerValue(channelWidth));
++    Config::Set("/NodeList/*/DeviceList/*/$ns3::WifiNetDevice/HeConfiguration/GuardInterval", TimeValue(NanoSeconds(800)));
++    Config::Set("/NodeList/*/DeviceList/*/$ns3::WifiNetDevice/Phy/ChannelSettings", StringValue("{0, " + std::to_string(channelWidth) + ", BAND_5GHZ, 0}"));
+ 
+     if (g_beTxopUs > 0)
+         Config::Set("/NodeList/*/DeviceList/*/$ns3::WifiNetDevice/Mac/BE_Txop/TxopLimit", TimeValue(MicroSeconds(g_beTxopUs)));
+@@ -1843,7 +1844,7 @@
+     WifiMacHelper mac;
+     WifiHelper wifi;
+ 
+-    wifi.SetStandard(WIFI_PHY_STANDARD_80211ax_5GHZ);
++    wifi.SetStandard(WIFI_STANDARD_80211ax);
+ 
+     std::ostringstream oss;
+     oss << "HeMcs" << mcs;

@@ -1,0 +1,17 @@
+{
+ "wave": "rs2c",
+ "packs": ".github/waves/rep/s2c-packs.json",
+ "image": "ghcr.io/sohanroy676/mac-world-run@sha256:fd70bf0f764cf70345af14eac853db024c304b21f0442238588afbbd993e160a",
+ "max_parallel": 20,
+ "shard": 0,
+ "cap_lab_h": 900,
+ "spent_lab_h": 0,
+ "shards": [
+  {
+   "repo": "sohanroy676/mac-world",
+   "token": 0,
+   "ref": "claude/project-thread-o7nshg"
+  }
+ ],
+ "attempt": 1
+}

@@ -16,7 +16,7 @@ Do not change versions without discussion. Build and run steps are in the
 [README](README.md) quickstart and `docs/reference/reproducibility-v2.1.0.md`.
 
 ## Workflow
-1. Fork or branch from the integration branch (`feature/v4`). Do not target `main` or `dev` (frozen history).
+1. Fork or branch from the integration branch (`feature/v5`). Do not target `main`, `dev` or `feature/v4` (frozen history).
 2. Name branches `feature/...`, `fix/...` or `docs/...`.
 3. Keep changes minimal and focused. No unrelated refactors.
 4. Open a pull request using the template.

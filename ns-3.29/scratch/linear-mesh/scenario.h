@@ -13,6 +13,14 @@
 using namespace std;
 using namespace ns3;
 
+extern std::vector<char> g_apDir; // v4.2.0 cw.cc --apDir: 'u' uplink, 'd' downlink, 'b' both per AP (empty = all uplink)
+extern std::vector<double> g_apLoadMbps; // per-STA load per AP (cw.cc --apLoads, empty = offeredLoad for every AP)
+struct StaWindow // v3.5.0 --staSchedule: STAs first..last of AP ap send only in [start, stop) simulated seconds
+{
+    uint32_t ap, first, last;
+    double start, stop;
+};
+extern std::vector<StaWindow> g_staSchedule;
 extern double g_trafficStartTime; // seconds; data sources start here (cw.cc --trafficStart, default 0)
 
 class Scenario
@@ -247,13 +255,32 @@ void BasicScenario::installScenario(double simulationTime, double envStepTime, n
     {
         for (uint32_t staIndex = 0; staIndex < this->apStaNodes.at(apIndex).GetN(); ++staIndex)
         {
-            installTrafficGenerator(this->apStaNodes.at(apIndex).Get(staIndex),
-                                    this->wifiApNode.Get(apIndex),
-                                    this->port++,
-                                    this->offeredLoad,
-                                    g_trafficStartTime,
-                                    simulationTime + 2 + envStepTime*history_length,
-                                    callback);
+            double startT = g_trafficStartTime;
+            double stopT = simulationTime + 2 + envStepTime * history_length;
+            for (const StaWindow &w : g_staSchedule)
+                if (w.ap == apIndex && staIndex >= w.first && staIndex <= w.last)
+                {
+                    startT = w.start;
+                    stopT = std::min(stopT, w.stop);
+                }
+            const char dir = g_apDir.empty() ? 'u' : g_apDir.at(apIndex);
+            const std::string load = g_apLoadMbps.empty() ? this->offeredLoad : std::to_string(g_apLoadMbps.at(apIndex));
+            if (dir != 'd') // uplink: the STA sends to the AP
+                installTrafficGenerator(this->apStaNodes.at(apIndex).Get(staIndex),
+                                        this->wifiApNode.Get(apIndex),
+                                        this->port++,
+                                        load,
+                                        startT,
+                                        stopT,
+                                        callback);
+            if (dir != 'u') // v4.2.0 downlink: the AP sends this STA its own flow; the sink is on the STA
+                installTrafficGenerator(this->wifiApNode.Get(apIndex),
+                                        this->apStaNodes.at(apIndex).Get(staIndex),
+                                        this->port++,
+                                        load,
+                                        startT,
+                                        stopT,
+                                        callback);
         }
     }
 }

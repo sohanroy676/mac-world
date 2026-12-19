@@ -1,3 +1,5 @@
+> This directory holds the project code (multi-AP extension). The project overview is in the repository root `README.md`; the text below is the original OSCAR README plus the multi-AP commands.
+
 # OSCAR: a Contention Window Optimization approach using Deep Reinforcement Learning
 OSCAR: a Contention Window Optimization approach using Deep Reinforcement Learning to quickly learn the optimal policies under different network conditions
 
