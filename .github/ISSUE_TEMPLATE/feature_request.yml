@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a feature, experiment or improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope check
+      description: Does it fit the project scope (no mobility, dynamic STAs, PHY/MAC changes)? Does it keep per-AP isolation?

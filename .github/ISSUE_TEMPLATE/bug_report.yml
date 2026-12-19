@@ -1,0 +1,46 @@
+name: Bug report
+description: Something fails to build, run or gives wrong results
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Expected vs actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands, flags (for example `--apStaCounts`), seed.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / output
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Commit or tag
+      placeholder: v4.2.0 or commit SHA
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, GCC, Python, PyTorch versions.
+      placeholder: Ubuntu 22.04 WSL2, GCC 11.4, Python 3.7.16
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I rebuilt (`./waf build --target=linear-mesh`) before testing
+          required: true
+        - label: I searched existing issues
+          required: true
